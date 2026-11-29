@@ -2,7 +2,7 @@
 
 Ghi lại các thay đổi đáng chú ý theo từng bản phát hành. Mục mới nhất ở trên cùng.
 
-## [Unreleased]
+## [2.1.0] — 2026-11-29
 
 ### Ràng buộc version app tuyệt đối — bản cũ không mở được, không ghi được lên cloud
 
