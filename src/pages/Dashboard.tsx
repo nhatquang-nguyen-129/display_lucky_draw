@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
 import ExportMenu from "@/components/ExportMenu";
-import { Stat, StatSection } from "@/components/StatSection";
 import { useSession } from "@/context/SessionContext";
-import { DrawHistoryRow, Participant, Prize } from "@/types";
+import { DrawHistoryRow, Prize } from "@/types";
 import { ExportFormat, exportTable, fileTimestamp } from "@/lib/exportTable";
-
-type ParticipantStats = { original: number; current: number; removed: number };
 
 // "datetime('now')" của SQLite trả UTC dạng "YYYY-MM-DD HH:MM:SS" (cách nhau bằng dấu cách, không có
 // hậu tố "Z") — new Date(...) parse chuỗi này bị trình duyệt hiểu nhầm là GIỜ ĐỊA PHƯƠNG thay vì UTC.
@@ -50,27 +47,18 @@ function confirmedRowBg(prizeId: string, prizeOrder: string[], confirmedCountByP
 
 export default function Dashboard() {
   const { activeSessionId, activeSession } = useSession();
-  const [participants, setParticipants] = useState<Participant[]>([]);
   const [prizes, setPrizes] = useState<Prize[]>([]);
   const [history, setHistory] = useState<DrawHistoryRow[]>([]);
-  const [stats, setStats] = useState<ParticipantStats>({ original: 0, current: 0, removed: 0 });
 
   useEffect(() => {
     if (!activeSessionId) {
-      setParticipants([]);
       setPrizes([]);
       setHistory([]);
-      setStats({ original: 0, current: 0, removed: 0 });
       return;
     }
-    window.api.participants.list(activeSessionId).then(setParticipants);
-    window.api.participants.stats(activeSessionId).then(setStats);
     window.api.prizes.list(activeSessionId).then(setPrizes);
     window.api.sessions.drawHistory(activeSessionId).then(setHistory);
   }, [activeSessionId]);
-
-  const totalPrizes = prizes.reduce((s, p) => s + p.quantity, 0);
-  const awarded = prizes.reduce((s, p) => s + (p.quantity - p.remaining), 0);
 
   // "history" gồm CẢ lượt chưa Confirm (bị Redo bỏ dở, xem drawEngine.ts:recordPendingDraw) —
   // confirmedRows mới là "đã thật sự trúng".
@@ -132,18 +120,6 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium text-base-400">Overview</h2>
-        <StatSection>
-          <Stat label="Imported participants" value={stats.original} />
-          <Stat label="Active participants" value={participants.length} accent="muted" />
-          <Stat label="Total prizes" value={totalPrizes} />
-          <Stat label="Awarded prizes" value={awarded} accent="muted" />
-          <Stat label="Total draws" value={history.length} />
-          <Stat label="Confirmed draws" value={confirmedRows.length} accent="muted" />
-        </StatSection>
-      </section>
-
       {/* Log thực tế từng lượt quay, mới nhất trước — kể cả lượt bị Redo bỏ dở (Not confirmed), xem
           drawEngine.ts:recordPendingDraw. Đây là nguồn duy nhất của phần Draw, không tách bảng phụ. */}
       <section className="space-y-3">
