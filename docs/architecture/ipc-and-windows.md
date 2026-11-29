@@ -34,7 +34,7 @@ electron/
   participantFields.ts    # Resolve cột theo Data Type phía main (bản song song của src/, xem docs/participants/column-mapping.md)
   config/appConfig.ts     # Tên app, nhãn môi trường, tiêu đề cửa sổ
   write-pkg.mjs           # Build: ghi dist-electron/package.json {"type":"commonjs"}
-  make-portable-zip.mjs   # Build: nén bản portable (docs/deploy/portable.md)
+  finish-package.mjs      # Build: bước cuối npm run package (Windows kiểm tra Setup.exe, macOS ký + nén .app, README) — docs/deploy/installer.md
 
 src/
   types.ts            # Participant/Prize/Session/DrawResultRow + khai báo type window.api

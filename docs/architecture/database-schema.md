@@ -19,8 +19,9 @@ data/
 
 | Cách chạy | Thư mục `data/` |
 |---|---|
-| Dev, bản Setup Windows, `.app` trong Applications | `<userData>/data/` — Windows `%APPDATA%\lucky-draw-app\data\`, macOS `~/Library/Application Support/lucky-draw-app/data/` |
-| Bản portable (giải nén từ zip) | `data/` cạnh exe (Windows) / cạnh `.app` (macOS) — xem [`docs/deploy/portable.md`](../deploy/portable.md) |
+| Mọi bản: dev, bản Setup Windows, `.app` macOS | `<userData>/data/` — Windows `%APPDATA%\lucky-draw-app\data\`, macOS `~/Library/Application Support/lucky-draw-app/data/` |
+
+Từ 2.2.0 không còn bản portable (`data/` cạnh exe/`.app`) — xem [`docs/deploy/installer.md`](../deploy/installer.md).
 
 Nút **Open** ở góc phải thanh tab mở hộp thoại chọn file `.db` ngay tại thư mục này (xem "Close / Move
 to trash / Open / Restore" bên dưới).
@@ -63,16 +64,15 @@ to trash / Open / Restore" bên dưới).
   `closed = 0` mà KHÔNG cần di chuyển file. Không còn lối mở file `.db` rời bên ngoài (USB, backup máy
   khác) — dữ liệu nằm trên cloud của account (xem `cloud-sync.md`); session trong `.trash/` khôi phục qua
   RestoreModal.
-- **Tách DB kiểu cũ**: lúc khởi động, `lucky-draw.db` 1-file-mọi-session (vị trí cũ: `userData`, hoặc
-  `data/` của bản portable) — hoặc bất kỳ file nào trong `data/` chứa nhiều session — được tách thành
+- **Tách DB kiểu cũ**: lúc khởi động, `lucky-draw.db` 1-file-mọi-session (vị trí cũ: `userData`) — hoặc bất kỳ file nào trong `data/` chứa nhiều session — được tách thành
   từng file theo session (`ATTACH` + `INSERT … SELECT` đúng tên cột), file gốc đổi tên thành
   `*.migrated-<thời điểm>.bak`, KHÔNG xoá.
 - IPC sửa/xoá theo id bản ghi (`participants:update/delete/bulkDelete/reorder`, `prizes:update/delete`)
   nhận thêm `sessionId` để biết mở file nào.
 - **Thứ tự tab**: kéo-thả tab ở `TabBar.tsx` → `sessions:setTabOrder(ids)` ghi `data/.tab-order.json`
   (mảng session id; ghi file tạm rồi rename). KHÔNG lưu trong file session (thứ tự là của cả thư mục,
-  không của riêng 1 session — không cần migration) và KHÔNG lưu localStorage (bản portable mang `data/`
-  sang máy khác vẫn giữ thứ tự). `listSessions()` xếp theo file này trước; session chưa có trong file
+  không của riêng 1 session — không cần migration) và KHÔNG lưu localStorage (gắn với thư mục dữ liệu
+  của account, không với cửa sổ renderer). `listSessions()` xếp theo file này trước; session chưa có trong file
   (mới tạo, mới copy vào) xếp sau theo `created_at` như cũ. Id của tab đang Close được giữ lại trong
   file để mở lại thì về gần chỗ cũ. File hỏng/thiếu → coi như chưa sắp xếp. Đổi thứ tự không bị Session
   Lock chặn (chỉ là hiển thị). `rescan()` bỏ qua file này (tên bắt đầu bằng `.`, không phải `.db`).

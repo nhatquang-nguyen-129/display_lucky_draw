@@ -2,7 +2,24 @@
 
 Ghi lại các thay đổi đáng chú ý theo từng bản phát hành. Mục mới nhất ở trên cùng.
 
+## [2.2.0] — 2026-11-29
+
+### Chỉ còn bản cài đặt — bỏ bản Portable, cài bản mới là cập nhật
+
+Chi tiết: `docs/deploy/installer.md`.
+
+- Windows chỉ phát hành `…-Setup.exe` — bỏ `…-win.zip` và thư mục portable giải nén sẵn. Mỗi máy chỉ có
+  đúng 1 app: chạy Setup bản mới là **cài đè lên bản cũ** (giữ shortcut, nhắc đóng app nếu đang mở), không
+  cài thêm app thứ 2.
+- Mọi bản đều lưu dữ liệu ở `%APPDATA%\lucky-draw-app\data\` (macOS: `~/Library/Application Support/
+  lucky-draw-app/data/`) — không còn `data\` cạnh exe. Cập nhật/gỡ cài đặt không đụng tới dữ liệu.
+- macOS: `…-mac.zip` chỉ chứa `Lucky Draw Studio.app`, kéo vào Applications (bản mới: Replace).
+- **Đang dùng bản portable cũ**: mở bản cũ đợi đồng bộ xong, xoá thư mục portable, cài Setup rồi đăng nhập —
+  dữ liệu tự tải về từ cloud.
+
 ## [2.1.0] — 2026-11-29
+
+Đã merge vào `main` nhưng KHÔNG phát hành (không có GitHub Release) — mọi thay đổi dưới đây phát hành cùng 2.2.0.
 
 ### Ràng buộc version app tuyệt đối — bản cũ không mở được, không ghi được lên cloud
 

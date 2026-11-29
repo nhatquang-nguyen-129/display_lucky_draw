@@ -1,7 +1,6 @@
 import Database from "better-sqlite3";
 import path from "path";
 import fs from "fs";
-import os from "os";
 import { randomUUID } from "crypto";
 import { app, dialog } from "electron";
 
@@ -10,77 +9,20 @@ import { app, dialog } from "electron";
  * mang theo nguyên 1 session (participants, prizes, landing, lịch sử quay) sang máy khác. Xem
  * docs/architecture/database-schema.md mục "Lưu trữ theo session".
  *
- * Thư mục `data/`:
- * - Bản thư mục/portable (giải nén từ zip): `data/` cạnh exe (Windows) / cạnh `.app` (macOS).
- * - Dev, bản Setup Windows, app macOS trong Applications: `<userData>/data/`.
+ * Thư mục `data/` LUÔN là `<userData>/data/` (dev, bản Setup Windows, app macOS). Từ 2.2.0 KHÔNG còn bản
+ * portable (`data/` cạnh exe): mỗi máy chỉ có đúng 1 app cài đặt, cài bản mới = cập nhật đè, dữ liệu nằm
+ * ngoài thư mục cài nên không bị đụng tới. Xem docs/deploy/installer.md.
  *
  * Mỗi file giữ NGUYÊN schema 4 bảng (kể cả cột session_id) nhưng chỉ chứa đúng 1 dòng `sessions` —
  * mọi câu SQL cũ dùng lại được y nguyên, chỉ đổi từ 1 kết nối chung sang `getDb(sessionId)`.
  * Định danh = `sessions.id` (UUID) BÊN TRONG file, không phải tên file — tên file
  * (`<tên-session>__<8 ký tự đầu id>.db`) chỉ để người dùng dễ nhận biết, trùng tên session không sao.
  */
-const IS_MAC = process.platform === "darwin";
-
-// Thư mục đặt `data\` của bản thư mục, hoặc null = dùng userData.
-function folderBuildBaseDir(): string | null {
-  if (!app.isPackaged) return null;
-
-  if (process.platform === "win32") {
-    if (process.env.PORTABLE_EXECUTABLE_DIR) return null;
-    const exeDir = path.dirname(process.execPath);
-    const isInstalled = fs.readdirSync(exeDir).some((f) => /^Uninstall .+\.exe$/i.test(f));
-    return isInstalled ? null : exeDir;
-  }
-
-  if (IS_MAC) {
-    // execPath = .../Lucky Draw Studio.app/Contents/MacOS/Lucky Draw Studio → lùi 3 cấp ra bundle.
-    // KHÔNG ghi vào bên trong bundle (Gatekeeper coi bundle bị sửa, vỡ chữ ký) — ghi cạnh bundle.
-    const bundleDir = path.resolve(process.execPath, "..", "..", "..");
-    if (!bundleDir.endsWith(".app")) return null;
-    const parentDir = path.dirname(bundleDir);
-    const applicationsDirs = ["/Applications", path.join(os.homedir(), "Applications")];
-    return applicationsDirs.includes(parentDir) ? null : parentDir;
-  }
-
-  return null;
-}
-
-// Bản thư mục mà chạy từ chỗ tạm/không ghi được thì dữ liệu sẽ mất/không lưu được — chặn hẳn, KHÔNG
-// âm thầm fallback về userData (người dùng sẽ tưởng dữ liệu vẫn nằm trong thư mục app).
-function failFolderBuild(message: string): never {
+// Không ghi được vào thư mục dữ liệu (ổ đầy, quyền hồ sơ người dùng hỏng...) → báo rồi thoát, KHÔNG chạy
+// tiếp với dữ liệu không lưu được.
+function failDataDir(message: string): never {
   dialog.showErrorBox("Lucky Draw Studio", message);
   process.exit(1);
-}
-
-// Thư mục chứa `lucky-draw.db` KIỂU CŨ (1 file cho mọi session, trước khi tách theo session) — chính
-// là chỗ `data/` của bản thư mục, hoặc thẳng `userData` ở các trường hợp còn lại.
-function resolveLegacyDir(): string {
-  const baseDir = folderBuildBaseDir();
-  if (!baseDir) return app.getPath("userData");
-
-  // macOS App Translocation: app còn cờ quarantine (giải nén từ zip tải về/AirDrop) bị macOS âm thầm
-  // chạy từ 1 bản sao chỉ-đọc ở đường dẫn ngẫu nhiên → không thấy `data/` thật cạnh app.
-  if (IS_MAC && process.execPath.includes("/AppTranslocation/")) {
-    failFolderBuild(
-      "macOS is running the app from a protected temporary copy, so it cannot find or save the data " +
-        "folder next to it.\n\n" +
-        "Fix (once per copy): open Terminal, type\n\n" +
-        "    xattr -dr com.apple.quarantine \n\n" +
-        "(with a space at the end), drag the Lucky Draw Studio folder into the Terminal window, " +
-        "press Return, then open the app again."
-    );
-  }
-
-  // Windows: mở exe ngay trong file zip chưa giải nén → Windows tự bung ra %TEMP%.
-  const tmpDir = path.resolve(os.tmpdir()).toLowerCase();
-  if (path.resolve(baseDir).toLowerCase().startsWith(tmpDir + path.sep)) {
-    failFolderBuild(
-      "The app is running from a temporary folder (probably straight from inside a .zip file).\n\n" +
-        "Please extract the whole folder first (right-click the .zip → Extract All), then run " +
-        "Lucky Draw Studio from the extracted folder. Otherwise your data will not be saved."
-    );
-  }
-  return path.join(baseDir, "data");
 }
 
 function ensureWritableDir(dir: string) {
@@ -91,12 +33,7 @@ function ensureWritableDir(dir: string) {
     fs.writeFileSync(probe, "");
     fs.unlinkSync(probe);
   } catch {
-    failFolderBuild(
-      `Cannot write to the data folder:\n${dir}\n\n` +
-        "Move the Lucky Draw Studio folder to a writable location (e.g. Desktop, Documents or a USB " +
-        "drive without write protection), then run it again." +
-        (IS_MAC ? "\n\nOn a Mac, USB drives formatted as NTFS are read-only — use an exFAT-formatted drive." : "")
-    );
+    failDataDir(`Cannot write to the data folder:\n${dir}\n\nCheck that the disk is not full, then open the app again.`);
   }
 }
 
@@ -108,12 +45,13 @@ if (app.isPackaged && !app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
-const LEGACY_DIR = resolveLegacyDir();
-// Thư mục data/ "gốc" của máy này — cố định theo bản portable/cài đặt, KHÔNG đổi khi chuyển account.
+// Thư mục chứa `lucky-draw.db` KIỂU CŨ (1 file cho mọi session, trước khi tách theo session).
+const LEGACY_DIR = app.getPath("userData");
+// Thư mục data/ "gốc" của máy này — KHÔNG đổi khi chuyển account.
 // DATA_DIR thật sự dùng (bên dưới) trỏ vào 1 thư mục con riêng của account đang login
 // (`accounts/<accountId>/`, xem switchAccount()) — null (chưa login) = chính gốc này, giữ đúng hành vi
 // cũ (dữ liệu nằm thẳng trong data/) cho tới khi tính năng Account được bật.
-const ROOT_DATA_DIR = folderBuildBaseDir() ? LEGACY_DIR : path.join(LEGACY_DIR, "data");
+const ROOT_DATA_DIR = path.join(LEGACY_DIR, "data");
 ensureWritableDir(ROOT_DATA_DIR);
 
 export let DATA_DIR = ROOT_DATA_DIR;
@@ -674,8 +612,8 @@ export function listSessions(): any[] {
 }
 
 // Thứ tự tab lưu ở data/.tab-order.json (mảng session id) — KHÔNG lưu trong file session (thứ tự là
-// thuộc tính của cả thư mục data/, không của riêng 1 session), không phải localStorage (để bản portable
-// mang data/ sang máy khác vẫn giữ thứ tự). Dấu "." đầu tên giống .trash/.backup: rescan() bỏ qua.
+// thuộc tính của cả thư mục data/, không của riêng 1 session), không phải localStorage (gắn với thư mục
+// dữ liệu của account, không với cửa sổ renderer). Dấu "." đầu tên giống .trash/.backup: rescan() bỏ qua.
 // Hỏng/thiếu file → coi như chưa sắp xếp, không lỗi.
 let TAB_ORDER_FILE = path.join(DATA_DIR, ".tab-order.json");
 
