@@ -12,7 +12,8 @@ Won/Out of Stock) và Spotlight. Mặc định 300×300.
 ## Properties Panel (`LiveImagePanel.tsx`)
 
 **Basic options**: **Prize** (`prizeId`, chọn 1 giải của session, "— none selected —" khi chưa chọn),
-**Fit** (Cover/Contain/Stretch), **Border radius** (12).
+**Border radius** (12). Không còn field **Fit** — khung Width/Height LUÔN khoá đúng tỉ lệ ảnh giải gốc
+(cùng cơ chế với Image, xem `image.md`), luôn vẽ `object-fit: contain`.
 
 **Self Interactions**: 4 mục `PrizeEffectPicker` giống hệt nhau — **Hover**, **Select**, **Won**, **Out of
 Stock** (mục 3). Mỗi mục theo thứ tự: **Appearance** (None/Disappear) → **Focus** → **Highlight** →
@@ -257,7 +258,7 @@ qua `key` remount riêng; persistent: mỗi lần CHUYỂN sang active), tắt N
 | `src/components/landing/views/PrizeEffectOverlay.tsx` | Vẽ Highlight `glow`/`sweep`/`dim` — cùng kỹ thuật `drop-shadow`/`mask-image` mà Spotlight tái dùng (nhưng Spotlight KHÔNG vẽ ở đây, xem mục 4.1) |
 | `src/components/landing/views/pixelAlphaHitTest.ts` | Decode alpha PNG thật qua canvas, cache theo `src` |
 | `src/components/landing/views/prizeHitCoordinator.ts` | Dò lại toàn bộ ngăn xếp phần tử tại điểm chuột — xử lý nhiều Prize Image chồng bounding box |
-| `src/components/landing/panels/LiveImagePanel.tsx` | Properties Panel — Prize/Fit/Border radius, 4 `PrizeEffectPicker` giống hệt nhau (không còn nội dung riêng qua `children`) |
+| `src/components/landing/panels/LiveImagePanel.tsx` | Properties Panel — Prize/Border radius, 4 `PrizeEffectPicker` giống hệt nhau (không còn nội dung riêng qua `children`) |
 | `src/components/landing/panels/PrizeEffectPicker.tsx` | UI chọn Focus/Highlight/Motion cho 1 giai đoạn — dropdown Highlight có Spotlight (+ Delay) và Dim (+ Amount %) |
 | `src/components/landing/componentRegistry.ts` | Default props khi tạo Prize Image mới (`prizeImage` entry, `onOutOfStock` mặc định Dim 58%) |
 

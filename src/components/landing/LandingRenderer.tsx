@@ -50,13 +50,13 @@ interface LandingRendererProps {
 }
 
 // Các loại component "động" đơn giản (không tự quản lý animation state như luckyWheel) được remount
-// mỗi khi có kết quả quay MỚI, để hiệu ứng entrance (fadeIn/slideUp...) tự bắn lại — không cần thêm
-// timer/JS nào khác. luckyWheel KHÔNG nằm trong danh sách này vì nó tự quản lý animation quay liên
-// tục qua state nội bộ, remount sẽ làm mất góc quay hiện tại. winnerName CŨNG không còn nằm trong
-// danh sách này nữa (tự quản lý ẩn/hiện + Appear/Disappear qua drawRevealHooks.ts, xem
-// WinnerNameView.tsx) — remount sẽ HUỶ MẤT NGAY DOM node cũ đúng lúc results[0].id đổi (xem
-// effectiveData trong useDrawSequence.ts, đổi id NGAY lúc pick(), trước khi Wheel quay xong), không
-// còn cơ hội nào để chạy disappearEffect.
+// mỗi khi có kết quả quay MỚI, để mọi state nội bộ (vd oneshot Motion key của Prize Image, xem
+// PrizeImageView.tsx) tự khởi tạo sạch lại — không cần thêm timer/JS nào khác. luckyWheel KHÔNG nằm
+// trong danh sách này vì nó tự quản lý animation quay liên tục qua state nội bộ, remount sẽ làm mất góc
+// quay hiện tại. winnerName CŨNG không còn nằm trong danh sách này nữa (tự quản lý ẩn/hiện + Appear/
+// Disappear qua drawRevealHooks.ts, xem WinnerNameView.tsx) — remount sẽ HUỶ MẤT NGAY DOM node cũ đúng
+// lúc results[0].id đổi (xem effectiveData trong useDrawSequence.ts, đổi id NGAY lúc pick(), trước khi
+// Wheel quay xong), không còn cơ hội nào để chạy disappearEffect.
 const REMOUNT_ON_RESULT_TYPES = new Set<LandingComponentType>(["prizeImage"]);
 
 // Painter thuần, chỉ đọc — không có state, không có tương tác. Dùng chung nguyên vẹn bởi
@@ -127,7 +127,7 @@ export default function LandingRenderer({ config, data, scale, interactive, sequ
         return (
           <div
             key={key}
-            className={`landing-effect-${component.effect} absolute`}
+            className="absolute"
             style={{
               left: component.x,
               top: component.y,

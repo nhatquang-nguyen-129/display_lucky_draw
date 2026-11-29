@@ -88,7 +88,7 @@ export const COMPONENT_REGISTRY: Record<LandingComponentType, ComponentRegistryE
     defaultHeight: 300,
     createDefaultProps: () => ({
       srcDataUrl: null,
-      fit: "cover",
+      fileName: null,
       borderRadius: 0,
     }),
   },
@@ -101,10 +101,9 @@ export const COMPONENT_REGISTRY: Record<LandingComponentType, ComponentRegistryE
     createDefaultProps: () => ({
       mediaId: null,
       fileName: null,
-      fit: "contain",
       borderRadius: 0,
-      loop: true,
-      muted: true,
+      volume: 0,
+      playbackMode: "autoplayLoop",
     }),
   },
   background: {
@@ -184,7 +183,6 @@ export const COMPONENT_REGISTRY: Record<LandingComponentType, ComponentRegistryE
     defaultWidth: 300,
     defaultHeight: 300,
     createDefaultProps: () => ({
-      fit: "cover",
       borderRadius: 12,
       prizeId: "",
       onHover: defaultPrizeStage(),
@@ -379,7 +377,6 @@ export function createComponentAt(type: LandingComponentType, x: number, y: numb
     width,
     height,
     zIndex,
-    effect: "none" as const,
   };
   return { ...base, type, props: entry.createDefaultProps() } as LandingComponent;
 }

@@ -3,7 +3,7 @@ import { DEFAULT_VIDEO_CYCLE, drawCycleResultId, LandingData, VideoComponent, Vi
 import { mediaUrl, useLandingSessionId } from "../LandingSessionContext";
 import { useVideoCycleState } from "./drawRevealHooks";
 
-// Video — cùng khuôn ImageView.tsx (Fit/Border radius, "Interactions with Draw" bật/tắt được), chỉ khác
+// Video — cùng khuôn ImageView.tsx (Border radius, "Interactions with Draw" bật/tắt được), chỉ khác
 // Appearance là trạng thái PHÁT (Play/Pause/Stop, xem VideoCycleConfig trong types.ts) thay vì hiện/ẩn.
 // Video không bao giờ bị ẩn — Stop vẫn hiện khung hình đầu tiên.
 export default function VideoView({
@@ -13,12 +13,12 @@ export default function VideoView({
   resetSeq,
 }: {
   component: VideoComponent;
-  // 3 prop dưới CHỈ có tác dụng khi `props.syncWithDraw` bật — giống ImageView.tsx.
+  // 3 prop dưới CHỈ có tác dụng khi `playbackMode === "triggerWithDraw"` — giống ImageView.tsx.
   data?: LandingData;
   builderPreview?: boolean;
   resetSeq?: number;
 }) {
-  const { mediaId, fit, borderRadius, loop, muted, syncWithDraw, drawCycle } = component.props;
+  const { mediaId, borderRadius, volume, playbackMode, drawCycle } = component.props;
   const sessionId = useLandingSessionId();
   const src = sessionId && mediaId ? mediaUrl(sessionId, mediaId) : null;
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -27,8 +27,9 @@ export default function VideoView({
   const { playState, seq } = useVideoCycleState(liveResultId, drawCycle ?? DEFAULT_VIDEO_CYCLE, resetSeq);
 
   // Builder canvas LUÔN đứng yên ở khung hình đầu — video chạy liên tục trong lúc kéo-thả chỉ gây rối và
-  // tốn CPU. Không bật syncWithDraw thì tự phát ngay (theo `loop`).
-  const desired: VideoPlayState = builderPreview ? "stop" : syncWithDraw ? playState : "play";
+  // tốn CPU. "autoplay"/"autoplayLoop" tự phát ngay (loop qua thuộc tính <video loop>, không qua
+  // drawCycle) — chỉ "triggerWithDraw" mới đọc playState.
+  const desired: VideoPlayState = builderPreview ? "stop" : playbackMode === "triggerWithDraw" ? playState : "play";
 
   // `seq` trong deps: cùng 1 trạng thái chạy lại vẫn phải áp lại (vd Redraw = Stop khi đang Stop sẵn —
   // xem useVideoCycleState).
@@ -44,10 +45,14 @@ export default function VideoView({
     }
   }, [desired, seq, src]);
 
-  // React không cập nhật đáng tin thuộc tính `muted` của <video> khi prop đổi — gán thẳng qua ref.
+  // React không cập nhật đáng tin thuộc tính muted/volume của <video> khi prop đổi — gán thẳng qua ref.
+  // 0 = tắt tiếng hẳn, >0 = video.volume = value/100 (xem doc-comment VideoProps.volume).
   useEffect(() => {
-    if (videoRef.current) videoRef.current.muted = muted;
-  }, [muted, src]);
+    const video = videoRef.current;
+    if (!video) return;
+    video.volume = Math.max(0, Math.min(100, volume)) / 100;
+    video.muted = volume <= 0;
+  }, [volume, src]);
 
   return (
     <div
@@ -59,12 +64,13 @@ export default function VideoView({
         <video
           ref={videoRef}
           src={src}
-          muted={muted}
-          loop={loop}
+          loop={playbackMode === "autoplayLoop"}
           playsInline
           preload="auto"
           className="pointer-events-none h-full w-full"
-          style={{ objectFit: fit === "stretch" ? "fill" : fit, borderRadius }}
+          // Khung Width/Height luôn khoá đúng tỉ lệ video gốc khi resize (xem LandingCanvas.tsx) —
+          // không còn field `fit`, "contain" luôn an toàn.
+          style={{ objectFit: "contain", borderRadius }}
         />
       ) : (
         <span className="text-xs text-base-500">No video</span>

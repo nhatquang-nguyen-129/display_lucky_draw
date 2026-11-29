@@ -14,10 +14,6 @@
 // results[0].id đổi, xem WheelTemplate.tsx), hoặc là chính Button gọi thẳng 1 hàm của
 // DrawSequenceActions khi được bấm (xem ButtonProps.action/ButtonView.tsx).
 
-export type EffectName = "none" | "fadeIn" | "slideUp" | "pulse" | "bounce";
-
-export const EFFECT_NAMES: EffectName[] = ["none", "fadeIn", "slideUp", "pulse", "bounce"];
-
 interface BaseComponent {
   id: string;
   // Tên hiển thị do người dùng tự đặt (optional) — chỉ dùng làm nhãn thay thế trong LayersPanel.tsx
@@ -32,7 +28,6 @@ interface BaseComponent {
   width: number;
   height: number;
   zIndex: number; // thứ tự trước/sau — sửa được qua kéo-thả trong LayersPanel.tsx (xem onReorder)
-  effect: EffectName;
   // Tạm ẩn khỏi canvas Builder (cả phần vẽ lẫn khung chọn/kéo-thả) — bật/tắt qua LayersPanel.tsx.
   // CHỈ ảnh hưởng Builder — Present Mode luôn bỏ qua field này hoàn toàn (không đọc ở bất kỳ đâu
   // trong PresentMode.tsx/LandingRenderer.tsx khi interactive=true), nên lưu vào config vẫn an toàn
@@ -138,7 +133,12 @@ export const MIN_REDRAW_REVEAL_GAP_MS = 1000;
 
 export interface ImageProps {
   srcDataUrl: string | null; // base64, giống cách PrizeFormModal lưu display_image
-  fit: "cover" | "contain" | "stretch";
+  // Chỉ để hiện trong Properties Panel (khung "Source", xem ImagePanel.tsx) — cùng tinh thần
+  // VideoProps.fileName. Landing lưu TRƯỚC khi có field này → undefined, Panel tự hiện placeholder
+  // chung thay vì tên file thật, không cần migrate gì (vẫn chọn/thay ảnh bình thường).
+  fileName: string | null;
+  // Không còn field `fit` — ảnh LUÔN khoá đúng tỉ lệ gốc khi resize (xem LandingCanvas.tsx), nên
+  // Cover/Contain/Stretch không còn khác biệt gì để chọn (xem ImageView.tsx, luôn vẽ "contain").
   borderRadius: number;
   // Mặc định undefined/false = giữ NGUYÊN hành vi cũ (ảnh luôn hiện tĩnh, không phụ thuộc Draw) —
   // landing đã lưu trước khi có field này không hề bị ảnh hưởng. true = hiện/ẩn theo đúng chu trình đã
@@ -184,20 +184,29 @@ export interface VideoCycleConfig {
 
 export const DEFAULT_VIDEO_CYCLE: VideoCycleConfig = { idleState: "stop", drawAction: "play", redrawAction: "stop" };
 
+// 3 lựa chọn ĐIỀU KHIỂN PHÁT video, LOẠI TRỪ LẪN NHAU (đúng 1 trong 3 — không phải 2 checkbox độc lập
+// Loop/Trigger with Draw như bản cũ, dễ hiểu nhầm là bật được đồng thời): "autoplay"/"autoplayLoop" =
+// nhóm "Trigger with itself" (tự phát ngay khi mở Present Mode, không phát lại/phát lại liên tục —
+// KHÔNG liên quan gì tới Draw); "triggerWithDraw" = điều khiển phát theo `drawCycle` (VideoCycleConfig)
+// y hệt bản cũ (`syncWithDraw: true`), thay cho property riêng vì giờ chỉ còn ĐÚNG 1 field quyết định
+// toàn bộ chế độ phát thay vì 2 field độc lập dễ ra trạng thái mâu thuẫn (vd loop=true VÀ
+// syncWithDraw=true cùng lúc — bản cũ không rõ cái nào thắng).
+export type VideoPlaybackMode = "autoplay" | "autoplayLoop" | "triggerWithDraw";
+
 export interface VideoProps {
   // id dòng trong bảng `media` của CHÍNH file session (electron/db.ts) — video KHÔNG nhét base64 vào
   // landing_config như Image (vài trăm MB), renderer phát qua scheme `ldmedia://<sessionId>/<mediaId>`
   // (xem registerMediaProtocol trong electron/main.ts).
   mediaId: string | null;
   fileName: string | null; // chỉ để hiện trong Properties Panel
-  fit: "cover" | "contain" | "stretch";
+  // Không còn field `fit` — cùng lý do với ImageProps, video luôn khoá tỉ lệ gốc khi resize.
   borderRadius: number;
-  loop: boolean;
-  muted: boolean;
-  // undefined/false = video tự phát ngay khi mở Present Mode (theo `loop`). true = điều khiển phát theo
-  // `drawCycle` (VideoCycleConfig, KHÔNG phải DrawCycleConfig — cùng tên field để
-  // hasMissingPrizeBinding đọc được `prizeId` chung).
-  syncWithDraw?: boolean;
+  // 0-100, thay cho `muted: boolean` cũ — 0 = tắt tiếng hẳn (video.muted = true), > 0 = video.volume =
+  // value/100. Cùng 1 thanh nhập số như Border Radius, không còn checkbox riêng.
+  volume: number;
+  playbackMode: VideoPlaybackMode;
+  // CHỈ có ý nghĩa khi playbackMode = "triggerWithDraw" — giữ nguyên khi đổi sang 2 mode kia (đổi lại
+  // "Trigger with Draw" không mất cấu hình đã chỉnh).
   drawCycle?: VideoCycleConfig;
 }
 
@@ -652,7 +661,7 @@ export interface PrizeImageComponent extends BaseComponent {
 // Prizes (xem PrizeFormModal.tsx), nên Prize Image lấy THẲNG ảnh đó, luôn khớp y nguyên, không cần
 // ảnh dự phòng nào khác nữa.
 export interface LiveImageProps extends PrizeInteractions {
-  fit: "cover" | "contain" | "stretch";
+  // Không còn field `fit` — cùng lý do với ImageProps, Prize Image luôn khoá tỉ lệ ảnh giải khi resize.
   borderRadius: number;
   prizeId?: string;
 }
@@ -730,8 +739,11 @@ export function drawCycleResultId(
 // Component có Trigger with Draw đang gán 1 prize KHÔNG còn trong session (bị xoá ở trang Prizes) —
 // trả tên field để LandingRenderer.tsx gắn badge cảnh báo trong Builder (cùng kiểu missingColumnBindings).
 export function hasMissingPrizeBinding(component: LandingComponent, prizeIds: Set<string>): boolean {
-  const props = component.props as { syncWithDraw?: boolean; drawCycle?: DrawCycleConfig };
-  const prizeId = props.syncWithDraw ? props.drawCycle?.prizeId : undefined;
+  // Video dùng `playbackMode === "triggerWithDraw"` thay cho `syncWithDraw` (xem VideoProps) — mọi
+  // component khác vẫn dùng `syncWithDraw` như cũ.
+  const props = component.props as { syncWithDraw?: boolean; playbackMode?: VideoPlaybackMode; drawCycle?: DrawCycleConfig };
+  const active = component.type === "video" ? props.playbackMode === "triggerWithDraw" : !!props.syncWithDraw;
+  const prizeId = active ? props.drawCycle?.prizeId : undefined;
   return !!prizeId && !prizeIds.has(prizeId);
 }
 
@@ -1045,7 +1057,7 @@ export function parseLandingConfig(raw: string | null): LandingConfig {
   try {
     const parsed = JSON.parse(raw);
     if (parsed && parsed.version === 1 && Array.isArray(parsed.components) && parsed.canvas) {
-      return migrateLegacyBackground(parsed);
+      return migrateLegacyVideoProps(migrateLegacyBackground(parsed));
     }
     return DEFAULT_LANDING_CONFIG;
   } catch {
@@ -1069,13 +1081,40 @@ function migrateLegacyBackground(parsed: LandingConfig & { canvas: { background?
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
       zIndex: -1,
-      effect: "none",
       type: "background",
       props: { srcDataUrl: legacy.imageDataUrl, fit: legacy.imageFit ?? "cover" },
     };
     return { ...parsed, canvas, components: [bgComponent, ...parsed.components] };
   }
   return { ...parsed, canvas };
+}
+
+// Video lưu TRƯỚC KHI có `playbackMode` dùng 2 field độc lập `loop`/`muted` (boolean) + `syncWithDraw`
+// (bool) — gộp lại thành ĐÚNG 1 trong 3 lựa chọn loại trừ nhau (xem doc-comment VideoPlaybackMode) +
+// `volume` (0-100) thay cho `muted`. Component đã có `playbackMode` (lưu từ bản mới) giữ NGUYÊN, bỏ qua
+// hoàn toàn — chỉ migrate khi THIẾU field này.
+interface LegacyVideoProps {
+  loop?: boolean;
+  muted?: boolean;
+  syncWithDraw?: boolean;
+  playbackMode?: VideoPlaybackMode;
+}
+function migrateLegacyVideoProps(config: LandingConfig): LandingConfig {
+  return {
+    ...config,
+    components: config.components.map((c) => {
+      if (c.type !== "video") return c;
+      const legacy = c.props as VideoProps & LegacyVideoProps;
+      if (legacy.playbackMode) return c;
+      const playbackMode: VideoPlaybackMode = legacy.syncWithDraw
+        ? "triggerWithDraw"
+        : (legacy.loop ?? true)
+          ? "autoplayLoop"
+          : "autoplay";
+      const volume = (legacy.muted ?? true) ? 0 : 100;
+      return { ...c, props: { ...c.props, playbackMode, volume } };
+    }),
+  };
 }
 
 export function newComponentId(): string {
@@ -1378,7 +1417,17 @@ export function missingColumnBindings(component: LandingComponent, available: Se
     typeof f === "string" && f !== "" && f !== "participantId" && !available.has(f);
   const out = new Set<string>();
   if (component.type === "luckyWheel") {
-    for (const f of [component.props.drawField, component.props.displayField, component.props.winnerDisplayField]) {
+    // drawField/displayField CHỈ hiện trên Properties Panel khi template = "wheel" (xem
+    // LuckyWheelPanel.tsx:278 `{isWheel && (...)}`) — Digit Roller không đọc, không hiện ô nào để sửa
+    // 2 field này. Kiểm cả 2 bất kể template từng khiến Digit Roller báo "Column not found" cho 1 field
+    // nó không hề dùng, mà người dùng KHÔNG CÓ CÁCH NÀO sửa qua UI (bug đã gặp thật) — chỉ kiểm
+    // winnerDisplayField (field DUY NHẤT Digit Roller thật sự đọc, chính là ô "Source") khi không phải
+    // template "wheel".
+    const fields =
+      component.props.template === "wheel"
+        ? [component.props.drawField, component.props.displayField, component.props.winnerDisplayField]
+        : [component.props.winnerDisplayField];
+    for (const f of fields) {
       if (check(f)) out.add(f);
     }
   } else if (component.type === "scoreboard") {
@@ -1390,6 +1439,46 @@ export function missingColumnBindings(component: LandingComponent, available: Se
     if (check(component.props.urlField)) out.add(component.props.urlField as string);
   }
   return [...out];
+}
+
+/** Tự sửa các cột bind không còn tồn tại (xem missingColumnBindings) về 1 giá trị LUÔN hợp lệ — trả về
+ * patch áp thẳng vào component.props, hoặc null nếu không có gì cần sửa. Dùng bởi
+ * LandingBuilderWindow.tsx: chạy mỗi khi dữ liệu Participant đổi, KHÔNG phụ thuộc Properties Panel của
+ * đúng component đó có đang mở hay không — khác hẳn cơ chế `isPhantomGenericField` trong
+ * LuckyWheelPanel.tsx (chỉ chạy khi panel đang mở, và chỉ xử lý 4 label cố định "name"/"phone"/"email"/
+ * "code"). Luôn reset về ĐÚNG giá trị mặc định lúc tạo component mới (xem componentRegistry.ts) —
+ * "participantId"/"name" luôn được availableParticipantColumns() coi là hợp lệ nên cảnh báo biến mất
+ * ngay, bất kể field đó có dữ liệu thật hay không; Panel riêng của từng loại component (vd
+ * LuckyWheelPanel's isPhantomGenericField) vẫn tự tinh chỉnh lại thành field THỰC SỰ có dữ liệu ngay khi
+ * người dùng mở panel đó — 2 lớp bổ sung nhau, không thay thế nhau. */
+export function healMissingColumnBindings(component: LandingComponent, available: Set<string>): Record<string, unknown> | null {
+  const missing = missingColumnBindings(component, available);
+  if (missing.length === 0) return null;
+  if (component.type === "luckyWheel") {
+    const patch: Record<string, unknown> = {};
+    if (missing.includes(component.props.drawField)) patch.drawField = "participantId";
+    if (missing.includes(component.props.displayField)) patch.displayField = "name";
+    if (missing.includes(component.props.winnerDisplayField)) patch.winnerDisplayField = "name";
+    return patch;
+  }
+  if (component.type === "scoreboard") {
+    return { columns: component.props.columns.filter((f) => !missing.includes(f)) };
+  }
+  if (component.type === "button" && component.props.action === "openLink") {
+    return { urlField: undefined };
+  }
+  return null;
+}
+
+/** Tự gỡ `drawCycle.prizeId` khi giải đang gán đã bị xoá (xem hasMissingPrizeBinding) — về undefined
+ * nghĩa là "phản ứng với lượt quay ra BẤT KỲ giải nào" (hành vi mặc định, xem doc-comment
+ * drawCycleResultId), không có "giải thay thế" nào hợp lý để tự đoán nên chỉ gỡ filter thay vì chọn bừa
+ * 1 giải khác. Cùng tinh thần CHẠY ĐỘC LẬP với Properties Panel như healMissingColumnBindings. */
+export function healMissingPrizeBinding(component: LandingComponent, prizeIds: Set<string>): Record<string, unknown> | null {
+  if (!hasMissingPrizeBinding(component, prizeIds)) return null;
+  const props = component.props as { drawCycle?: { prizeId?: string } };
+  if (!props.drawCycle) return null;
+  return { drawCycle: { ...props.drawCycle, prizeId: undefined } };
 }
 
 // 3 chế độ khi bấm nút Draw chính — chọn qua dropdown mũi tên cạnh nút (ButtonView.tsx's DrawMenu),

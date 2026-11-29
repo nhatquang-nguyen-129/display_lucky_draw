@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { ImageProps } from "@/lib/landing/types";
 import DrawCycleFields from "./DrawCycleFields";
 
@@ -18,10 +19,12 @@ const groupLabelClass = "text-[10px] font-semibold uppercase tracking-wide text-
 // khi có tính năng này (xem ImageView.tsx). Cho chọn đủ 4 giá trị Appearance (Appear/Disappear/Dim/
 // Blur) giống BackgroundPanel.tsx — Text/Winner Name vẫn chỉ Appear/Disappear.
 export default function ImagePanel({ props, onChange }: ImagePanelProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   function handleFile(file: File) {
     if (file.type !== "image/png") return;
     const reader = new FileReader();
-    reader.onload = () => onChange({ srcDataUrl: reader.result as string });
+    reader.onload = () => onChange({ srcDataUrl: reader.result as string, fileName: file.name });
     reader.readAsDataURL(file);
   }
 
@@ -30,47 +33,37 @@ export default function ImagePanel({ props, onChange }: ImagePanelProps) {
       <div className="space-y-3">
         <span className={groupLabelClass}>Basic options</span>
         <div>
-          <label className={labelClass}>Image (PNG)</label>
+          <label className={labelClass}>Source</label>
+          {/* Input file thật ẩn đi — nút bấm bên dưới chỉ trigger `.click()` của nó, cùng khung bấm
+              hiện tên file y hệt VideoPanel.tsx's Source (không còn input file thô + nút Remove riêng).
+              Reset value sau mỗi lần chọn để chọn lại ĐÚNG file cũ vẫn bắn lại onChange. */}
           <input
+            ref={fileInputRef}
             type="file"
             accept="image/png"
-            className="text-xs text-base-300"
+            className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
               if (file) handleFile(file);
+              e.target.value = "";
             }}
           />
-          {props.srcDataUrl && (
-            <button
-              onClick={() => onChange({ srcDataUrl: null })}
-              className="mt-1 text-left text-[11px] text-danger-500 hover:underline"
-            >
-              Remove image
-            </button>
-          )}
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            title={props.fileName ?? undefined}
+            className="w-full truncate rounded border border-base-700 bg-base-800 px-2 py-1 text-left text-xs text-base-100 hover:border-gold-500"
+          >
+            {props.fileName ?? (props.srcDataUrl ? "Image selected" : "Choose image…")}
+          </button>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className={labelClass}>Fit</label>
-            <select
-              className={fieldClass}
-              value={props.fit}
-              onChange={(e) => onChange({ fit: e.target.value as ImageProps["fit"] })}
-            >
-              <option value="cover">Cover</option>
-              <option value="contain">Contain</option>
-              <option value="stretch">Stretch</option>
-            </select>
-          </div>
-          <div>
-            <label className={labelClass}>Border radius</label>
-            <input
-              type="number"
-              className={fieldClass}
-              value={props.borderRadius}
-              onChange={(e) => onChange({ borderRadius: Number(e.target.value) })}
-            />
-          </div>
+        <div>
+          <label className={labelClass}>Border radius</label>
+          <input
+            type="number"
+            className={fieldClass}
+            value={props.borderRadius}
+            onChange={(e) => onChange({ borderRadius: Number(e.target.value) })}
+          />
         </div>
       </div>
 

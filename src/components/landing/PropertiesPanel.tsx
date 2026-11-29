@@ -168,7 +168,6 @@ export default function PropertiesPanel({
           onChange={onChangeComponent}
           onDelete={onDelete}
           hidePosition={selected.type === "winnerName" || selected.type === "luckyWheel"}
-          hideEffect={selected.type === "winnerName" || selected.type === "luckyWheel"}
         />
       </div>
     </DrawCyclePrizesContext.Provider>

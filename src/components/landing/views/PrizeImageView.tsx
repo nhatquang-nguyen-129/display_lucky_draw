@@ -49,7 +49,11 @@ export default function PrizeImageView({
   data?: LandingData;
   sequence?: DrawSequenceActions;
 }) {
-  const { fit, borderRadius, prizeId } = component.props;
+  const { borderRadius, prizeId } = component.props;
+  // Không còn field `fit` trong LiveImageProps — khung Width/Height luôn khoá đúng tỉ lệ ảnh giải khi
+  // resize (xem LandingCanvas.tsx), nên "contain" luôn đúng. Giữ nguyên biến `fit` ở đây (hằng số, không
+  // còn đọc từ props) để mọi chỗ bên dưới (mask effect, PrizeEffectOverlay...) không phải sửa gì thêm.
+  const fit = "contain" as const;
   // Landing lưu TRƯỚC KHI có hệ 4-giai-đoạn này không có 4 field object dưới đây trong JSON đã lưu dù
   // TypeScript khai báo bắt buộc — PHẢI fallback, xem doc-comment DEFAULT_PRIZE_STAGE_EFFECT trong
   // types.ts (thiếu bước này crash trắng màn hình ngay khi mở Properties Panel của prize cũ).
@@ -295,7 +299,7 @@ export default function PrizeImageView({
             className={`relative h-full w-full ${motionTransform.className ?? ""}`}
             style={cssVarsToStyle(motionTransform.cssVars)}
           >
-            <img ref={imgRef} src={src} alt="" className="h-full w-full" style={{ objectFit: fit === "stretch" ? "fill" : fit, borderRadius }} />
+            <img ref={imgRef} src={src} alt="" className="h-full w-full" style={{ objectFit: fit, borderRadius }} />
             {/* Spotlight — NỬA TRÊN của chính ảnh (không phải khung) sáng hơn, NỬA DƯỚI giữ
                 NGUYÊN độ sáng gốc — chia ĐÔI rõ ràng theo yêu cầu (không phải tối dần TỪ ĐỈNH ảnh như
                 bản trước), mô phỏng ánh sáng chiếu thẳng từ trên xuống làm mặt trên sản phẩm hắt sáng.
@@ -317,8 +321,8 @@ export default function PrizeImageView({
                   transition: "opacity 400ms ease-out",
                   WebkitMaskImage: `url("${src}")`,
                   maskImage: `url("${src}")`,
-                  WebkitMaskSize: fit === "stretch" ? "100% 100%" : fit,
-                  maskSize: fit === "stretch" ? "100% 100%" : fit,
+                  WebkitMaskSize: fit,
+                  maskSize: fit,
                   WebkitMaskPosition: "center",
                   maskPosition: "center",
                   WebkitMaskRepeat: "no-repeat",
@@ -346,7 +350,7 @@ export default function PrizeImageView({
               alt=""
               className="h-full w-full"
               style={{
-                objectFit: fit === "stretch" ? "fill" : fit,
+                objectFit: fit,
                 filter: "drop-shadow(0 16px 14px rgba(15,10,5,0.65))",
               }}
             />

@@ -12,6 +12,7 @@ import {
 } from "@/lib/landing/types";
 import LandingRenderer from "./LandingRenderer";
 import LandingRulers, { RULER_SIZE } from "./LandingRulers";
+import { mediaUrl, useLandingSessionId } from "./LandingSessionContext";
 import ScaleAnchorOverlay from "./views/ScaleAnchorOverlay";
 import { resolveScaleHandle } from "./views/prizeEffectTransform";
 
@@ -263,6 +264,7 @@ export default function LandingCanvas({
   onDoneAnchorEdit,
   onAnchorPlaced,
 }: LandingCanvasProps) {
+  const sessionId = useLandingSessionId();
   const wrapperRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const artboardRef = useRef<HTMLDivElement>(null);
@@ -290,25 +292,52 @@ export default function LandingCanvas({
       img.src = src;
     }
   }, [config.components]);
-  // Kích thước gốc ảnh của Image/Prize — dùng để khoá tỉ lệ khi resize (ảnh luôn phải giữ đúng khung
-  // hình gốc, không cho kéo méo/crop sai tỉ lệ, xem handleResizeMouseDown()).
+  // Kích thước gốc ảnh/video của Image/Video/Prize — dùng để khoá tỉ lệ khi resize (ảnh/video luôn
+  // phải giữ đúng khung hình gốc, không cho kéo méo/crop sai tỉ lệ, xem handleResizeMouseDown() +
+  // effect tự sửa width/height bên dưới).
   const [mediaNaturalSizes, setMediaNaturalSizes] = useState<Record<string, { src: string; w: number; h: number }>>(
     {}
   );
   useEffect(() => {
     for (const c of config.components) {
       let src: string | null = null;
+      let isVideo = false;
       if (c.type === "image") src = c.props.srcDataUrl ?? null;
       else if (c.type === "prizeImage")
         src = data?.prizes.find((p) => p.id === c.props.prizeId)?.display_image ?? null;
-      else continue;
+      else if (c.type === "video") {
+        src = sessionId && c.props.mediaId ? mediaUrl(sessionId, c.props.mediaId) : null;
+        isVideo = true;
+      } else continue;
       if (!src || mediaNaturalSizes[c.id]?.src === src) continue;
+      if (isVideo) {
+        const video = document.createElement("video");
+        video.onloadedmetadata = () =>
+          setMediaNaturalSizes((prev) => ({ ...prev, [c.id]: { src: src!, w: video.videoWidth, h: video.videoHeight } }));
+        video.src = src;
+        continue;
+      }
       const img = new Image();
       img.onload = () =>
         setMediaNaturalSizes((prev) => ({ ...prev, [c.id]: { src: src!, w: img.naturalWidth, h: img.naturalHeight } }));
       img.src = src;
     }
-  }, [config.components, data?.prizes]);
+  }, [config.components, data?.prizes, sessionId]);
+  // Tự sửa width/height về ĐÚNG tỉ lệ gốc ngay khi biết kích thước thật (xem effect ở trên) — bắt cả
+  // landing đã lưu TRƯỚC khi có bất biến này (box méo tỉ lệ từ trước) lẫn lúc gõ tay số Width/Height
+  // lệch tỉ lệ trong Properties Panel (chỉ kéo góc trên canvas mới tự khoá tỉ lệ ngay lúc kéo, xem
+  // handleResizeMouseDown() — gõ tay thì KHÔNG, phải sửa lại ở đây). Giữ nguyên Width, suy Height theo
+  // đúng tỉ lệ — sai số làm tròn dưới 1px thì bỏ qua, tránh vòng lặp vô ích.
+  useEffect(() => {
+    for (const c of config.components) {
+      if (c.type !== "image" && c.type !== "video" && c.type !== "prizeImage") continue;
+      const natural = mediaNaturalSizes[c.id];
+      if (!natural || natural.w <= 0 || natural.h <= 0) continue;
+      const expectedHeight = (c.width * natural.h) / natural.w;
+      if (Math.abs(expectedHeight - c.height) < 1) continue;
+      onUpdateComponent(c.id, { height: expectedHeight });
+    }
+  }, [config.components, mediaNaturalSizes]);
   // Khung marquee (rubber-band) đang kéo trên nền trống — toạ độ MÀN HÌNH (client), không cần quy đổi
   // pan/scale vì chỉ dùng để vẽ overlay `position: fixed` và so giao trực tiếp với
   // getBoundingClientRect() của từng component (xem handleWrapperMouseDown).
@@ -517,11 +546,11 @@ export default function LandingCanvas({
         height = Math.max(MIN_SIZE, start.height - dy);
         y = start.y + (start.height - height);
       }
-      // Image/Prize luôn khoá đúng tỉ lệ ảnh gốc khi resize — không có modifier (shift) để tắt, vì
-      // ảnh LUÔN phải hiển thị nguyên vẹn, không cho kéo méo/crop sai tỉ lệ. Lấy trục đang kéo phóng/
-      // thu nhiều hơn làm chủ đạo (theo % thay đổi so với lúc bắt đầu kéo), trục còn lại suy ra đúng
-      // theo ratio — góc đối diện đứng yên (giống Output Frame bên dưới).
-      if (component.type === "image" || component.type === "prizeImage") {
+      // Image/Video/Prize luôn khoá đúng tỉ lệ ảnh/video gốc khi resize — không có modifier (shift) để
+      // tắt, vì ảnh/video LUÔN phải hiển thị nguyên vẹn, không cho kéo méo/crop sai tỉ lệ. Lấy trục
+      // đang kéo phóng/thu nhiều hơn làm chủ đạo (theo % thay đổi so với lúc bắt đầu kéo), trục còn lại
+      // suy ra đúng theo ratio — góc đối diện đứng yên (giống Output Frame bên dưới).
+      if (component.type === "image" || component.type === "prizeImage" || component.type === "video") {
         const natural = mediaNaturalSizes[component.id];
         if (natural && natural.w > 0 && natural.h > 0) {
           const ratio = natural.w / natural.h;
@@ -716,7 +745,7 @@ export default function LandingCanvas({
         onChangeHandle={onChangeHandle}
         onDone={() => onDoneAnchorEdit?.()}
         imageSrc={imageSrc}
-        fit={component.props.fit}
+        fit="contain"
       />
     );
   }
