@@ -3,6 +3,7 @@ import {
   DEFAULT_VIDEO_CYCLE,
   VideoCycleConfig,
   VideoPhaseAction,
+  VideoPlaybackMode,
   VideoPlayState,
   VideoProps,
 } from "@/lib/landing/types";
@@ -53,9 +54,11 @@ function delayField(value: number | undefined, onChange: (delayMs: number | unde
   );
 }
 
-// Basic options giống ImagePanel.tsx (+ Loop/Muted). "Interactions with Draw" cùng bố cục
-// DrawCycleFields.tsx (Prize + 3 mốc Idle/Draw/Redraw) nhưng Appearance là Play/Pause/Stop và không có
-// Effect (đổi trạng thái phát là tức thì) — không dùng lại DrawCycleFields vì domain/field khác hẳn.
+// Basic options giống ImagePanel.tsx (+ Volume). Điều khiển phát là ĐÚNG 1 trong 3 lựa chọn loại trừ
+// nhau (radio chung 1 `name`, xem VideoPlaybackMode): "Self Interactions" (Autoplay/Autoplay with
+// Loop — tự phát ngay, không liên quan Draw) hoặc "Trigger with Draw" (cùng bố cục DrawCycleFields.tsx —
+// Prize + 3 mốc Idle/Draw/Redraw — nhưng Appearance là Play/Pause/Stop và không có Effect vì đổi trạng
+// thái phát là tức thì, không dùng lại DrawCycleFields vì domain/field khác hẳn).
 export default function VideoPanel({ props, onChange }: VideoPanelProps) {
   const sessionId = useLandingSessionId();
   const prizes = useContext(DrawCyclePrizesContext);
@@ -88,11 +91,13 @@ export default function VideoPanel({ props, onChange }: VideoPanelProps) {
     onChange({ drawCycle: { ...cycle, ...patch } });
   }
 
-  function toggleSync(enabled: boolean) {
-    if (enabled && !props.drawCycle) {
-      onChange({ syncWithDraw: true, drawCycle: DEFAULT_VIDEO_CYCLE });
+  // Đổi sang "triggerWithDraw" lần ĐẦU (chưa từng cấu hình drawCycle) thì tạo luôn cấu hình mặc định —
+  // đổi QUA LẠI giữa 3 mode sau đó giữ nguyên drawCycle đã lưu (không mất cấu hình đã chỉnh).
+  function setPlaybackMode(mode: VideoPlaybackMode) {
+    if (mode === "triggerWithDraw" && !props.drawCycle) {
+      onChange({ playbackMode: mode, drawCycle: DEFAULT_VIDEO_CYCLE });
     } else {
-      onChange({ syncWithDraw: enabled });
+      onChange({ playbackMode: mode });
     }
   }
 
@@ -127,68 +132,67 @@ export default function VideoPanel({ props, onChange }: VideoPanelProps) {
       <div className="space-y-3">
         <span className={groupLabelClass}>Basic options</span>
         <div>
-          <label className={labelClass}>Video (MP4, WebM, MOV)</label>
-          {props.fileName && <p className="mb-1 truncate text-xs text-base-200" title={props.fileName}>{props.fileName}</p>}
+          <label className={labelClass}>Source</label>
           <button
             onClick={handleImport}
             disabled={importing || !sessionId}
-            className="rounded border border-base-700 bg-base-800 px-2 py-1 text-xs text-base-100 hover:border-gold-500 disabled:opacity-50"
+            title={props.fileName ?? undefined}
+            className="w-full truncate rounded border border-base-700 bg-base-800 px-2 py-1 text-left text-xs text-base-100 hover:border-gold-500 disabled:opacity-50"
           >
-            {importing ? "Importing…" : props.mediaId ? "Replace video…" : "Choose video…"}
+            {importing ? "Importing…" : (props.fileName ?? "Choose video…")}
           </button>
-          {props.mediaId && (
-            <button
-              onClick={() => onChange({ mediaId: null, fileName: null })}
-              className="ml-3 text-left text-[11px] text-danger-500 hover:underline"
-            >
-              Remove video
-            </button>
-          )}
           {error && <p className="mt-1 text-[11px] text-danger-500">{error}</p>}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className={labelClass}>Fit</label>
-            <select
-              className={fieldClass}
-              value={props.fit}
-              onChange={(e) => onChange({ fit: e.target.value as VideoProps["fit"] })}
-            >
-              <option value="cover">Cover</option>
-              <option value="contain">Contain</option>
-              <option value="stretch">Stretch</option>
-            </select>
-          </div>
-          <div>
-            <label className={labelClass}>Border radius</label>
-            <input
-              type="number"
-              className={fieldClass}
-              value={props.borderRadius}
-              onChange={(e) => onChange({ borderRadius: Number(e.target.value) })}
-            />
-          </div>
+        <div>
+          <label className={labelClass}>Border radius</label>
+          <input
+            type="number"
+            className={fieldClass}
+            value={props.borderRadius}
+            onChange={(e) => onChange({ borderRadius: Number(e.target.value) })}
+          />
         </div>
-        <div className="flex items-center gap-4">
-          <label className="flex items-center gap-1.5 text-xs text-base-200">
-            <input
-              type="checkbox"
-              checked={props.loop}
-              onChange={(e) => onChange({ loop: e.target.checked })}
-              className="accent-gold-500"
-            />
-            Loop
-          </label>
-          <label className="flex items-center gap-1.5 text-xs text-base-200">
-            <input
-              type="checkbox"
-              checked={props.muted}
-              onChange={(e) => onChange({ muted: e.target.checked })}
-              className="accent-gold-500"
-            />
-            Muted
-          </label>
+        <div>
+          <label className={labelClass}>Volume</label>
+          <input
+            type="number"
+            min={0}
+            max={100}
+            className={fieldClass}
+            value={props.volume}
+            onChange={(e) => onChange({ volume: Math.max(0, Math.min(100, Number(e.target.value))) })}
+          />
         </div>
+      </div>
+
+      <div className="h-px bg-base-800" />
+
+      {/* Điều khiển phát — ĐÚNG 1 trong 3 lựa chọn, dùng radio chung `name="video-playback-mode"` để
+          loại trừ lẫn nhau BẰNG CHÍNH trình duyệt (không cần tự viết logic uncheck cái kia). Tách 2
+          nhóm hiển thị (Self Interactions/Interactions with Draw) chỉ để giữ đúng bố cục quen thuộc
+          của Properties Panel — về dữ liệu, cả 3 radio cùng ghi vào 1 field `playbackMode` duy nhất. */}
+      <div className="space-y-2">
+        <span className={groupLabelClass}>Self Interactions</span>
+        <label className="flex items-center gap-1.5 text-xs text-base-200">
+          <input
+            type="radio"
+            name="video-playback-mode"
+            checked={props.playbackMode === "autoplay"}
+            onChange={() => setPlaybackMode("autoplay")}
+            className="accent-gold-500"
+          />
+          Autoplay
+        </label>
+        <label className="flex items-center gap-1.5 text-xs text-base-200">
+          <input
+            type="radio"
+            name="video-playback-mode"
+            checked={props.playbackMode === "autoplayLoop"}
+            onChange={() => setPlaybackMode("autoplayLoop")}
+            className="accent-gold-500"
+          />
+          Autoplay with Loop
+        </label>
       </div>
 
       <div className="h-px bg-base-800" />
@@ -197,16 +201,16 @@ export default function VideoPanel({ props, onChange }: VideoPanelProps) {
         <span className={groupLabelClass}>Interactions with Draw</span>
         <label className="flex items-center gap-1.5 text-xs text-base-200">
           <input
-            type="checkbox"
-            checked={!!props.syncWithDraw}
-            onChange={(e) => toggleSync(e.target.checked)}
+            type="radio"
+            name="video-playback-mode"
+            checked={props.playbackMode === "triggerWithDraw"}
+            onChange={() => setPlaybackMode("triggerWithDraw")}
             className="accent-gold-500"
           />
           Trigger with Draw
         </label>
-        {!props.syncWithDraw && <p className="text-[11px] text-base-500">Video plays automatically in Presentation.</p>}
 
-        {props.syncWithDraw && (
+        {props.playbackMode === "triggerWithDraw" && (
           <>
             <div>
               <label className={labelClass}>Prize</label>

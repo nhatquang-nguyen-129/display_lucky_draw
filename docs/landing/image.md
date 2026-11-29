@@ -9,9 +9,14 @@
 
 | Field | Prop | Mặc định | Ghi chú |
 |---|---|---|---|
-| Image (PNG) | `srcDataUrl` | trống | Chỉ nhận `image/png` (giữ nền trong suốt). Chưa có ảnh → khung hiện "No image" |
-| Fit | `fit` | cover | cover / contain / stretch (`object-fit: fill`) |
+| Source | `srcDataUrl`, `fileName` | trống | Khung bấm được, hiện tên file đã chọn (cùng kiểu với Video, xem `video.md`) — bấm để Choose/Replace. Chỉ nhận `image/png` (giữ nền trong suốt). Chưa có ảnh → khung hiện "No image" |
 | Border radius | `borderRadius` | 0 | px |
+
+Không còn **Remove image** riêng — muốn bỏ hẳn ảnh thì xoá cả component (cùng nguyên tắc với Video).
+
+Không còn field **Fit** — khung Width/Height LUÔN khoá đúng tỉ lệ ảnh gốc (resize kéo góc trên canvas
+lẫn gõ tay số Width đều tự suy Height theo tỉ lệ, xem `LandingCanvas.tsx`'s effect tự sửa width/height),
+không cho kéo méo/crop sai tỉ lệ nữa — luôn vẽ `object-fit: contain`.
 
 **Interactions with Draw** — `DrawCycleFields` với đủ 4 Appearance **Appear/Disappear/Dim/Blur**
 (Dim/Blur có thêm **Amount**: Dim % mặc định 80, Blur px mặc định 16). Tắt (mặc định) = ảnh tĩnh luôn

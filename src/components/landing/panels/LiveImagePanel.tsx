@@ -84,28 +84,14 @@ export default function LiveImagePanel({ props, prizes, onChange, componentId, a
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className={labelClass}>Fit</label>
-            <select
-              className={fieldClass}
-              value={props.fit}
-              onChange={(e) => onChange({ fit: e.target.value as LiveImageProps["fit"] })}
-            >
-              <option value="cover">Cover</option>
-              <option value="contain">Contain</option>
-              <option value="stretch">Stretch</option>
-            </select>
-          </div>
-          <div>
-            <label className={labelClass}>Border radius</label>
-            <input
-              type="number"
-              className={fieldClass}
-              value={props.borderRadius}
-              onChange={(e) => onChange({ borderRadius: Number(e.target.value) })}
-            />
-          </div>
+        <div>
+          <label className={labelClass}>Border radius</label>
+          <input
+            type="number"
+            className={fieldClass}
+            value={props.borderRadius}
+            onChange={(e) => onChange({ borderRadius: Number(e.target.value) })}
+          />
         </div>
       </div>
 

@@ -28,24 +28,33 @@ máy khác vẫn mang theo đủ video. `landing_config` chỉ giữ `mediaId`.
 
 | Field | Prop | Mặc định | Ghi chú |
 |---|---|---|---|
-| Video | `mediaId`, `fileName` | trống | Chưa có video → khung hiện "No video" |
-| Fit | `fit` | contain | cover / contain / stretch (`object-fit: fill`) |
+| Source | `mediaId`, `fileName` | trống | Khung bấm được, hiện tên file đã chọn — bấm để Choose/Replace. Chưa có video → khung hiện "No video" |
 | Border radius | `borderRadius` | 0 | px |
-| Loop | `loop` | bật | Tắt → phát hết thì đứng ở khung cuối |
-| Muted | `muted` | bật | Bỏ tick để phát cả tiếng qua loa sự kiện |
+| Volume | `volume` | 0 | 0-100, thay cho `muted` cũ — `0` = tắt tiếng hẳn, `>0` = `video.volume = value/100` |
 
-**Interactions with Draw** — cùng bố cục `DrawCycleFields` (Prize + 3 mốc Idle/Draw/Redraw, cùng quy
-tắc "không trùng giá trị thật gần nhất phía trước"), nhưng Appearance là trạng thái **phát**:
+Không còn field **Fit** — khung Width/Height LUÔN khoá đúng tỉ lệ video gốc (cùng cơ chế với Image, xem
+`image.md`), luôn vẽ `object-fit: contain`. Không còn nút **Remove video** riêng — muốn bỏ hẳn video thì
+xoá cả component.
+
+**Điều khiển phát** — ĐÚNG 1 trong 3 lựa chọn loại trừ lẫn nhau (`playbackMode`, radio dùng chung 1
+`name` để trình duyệt tự đảm bảo chỉ chọn được 1), chia 2 nhóm hiển thị:
+
+- **Self Interactions**: **Autoplay** (tự phát 1 lần khi mở Presentation, hết thì đứng khung cuối) /
+  **Autoplay with Loop** (tự phát và lặp lại liên tục) — không liên quan gì tới Draw.
+- **Interactions with Draw**: **Trigger with Draw** — bật thì hiện cùng bố cục `DrawCycleFields` (Prize +
+  3 mốc Idle/Draw/Redraw, cùng quy tắc "không trùng giá trị thật gần nhất phía trước"), Appearance là
+  trạng thái **phát**:
 
 | Appearance | Hành vi |
 |---|---|
-| Play | Phát tiếp từ vị trí đang đứng (đã hết + không Loop → phát lại từ đầu) |
+| Play | Phát tiếp từ vị trí đang đứng (đã hết thì phát lại từ đầu) |
 | Pause | Dừng tại khung hình hiện tại |
 | Stop | Dừng VÀ tua về khung hình đầu tiên (vẫn hiện khung đó, không ẩn video) |
 
-Mỗi mốc chỉ có **Delay**, không có Effect (đổi trạng thái phát là tức thì). Không tick **Trigger with
-Draw** = video tự phát ngay khi mở Presentation. Mặc định khi bật: Idle = Stop, Draw = Play, Redraw = Stop
-(→ mỗi lượt quay lại, video phát lại từ đầu sau khoảng đệm 1s). Model đầy đủ:
+Mỗi mốc chỉ có **Delay**, không có Effect (đổi trạng thái phát là tức thì). Mặc định khi chọn Trigger
+with Draw lần đầu: Idle = Stop, Draw = Play, Redraw = Stop (→ mỗi lượt quay lại, video phát lại từ đầu
+sau khoảng đệm 1s). Chuyển qua lại giữa 3 chế độ giữ nguyên cấu hình `drawCycle` đã chỉnh, không mất khi
+chuyển sang Autoplay rồi quay lại. Model đầy đủ:
 [presentation.md mục 4](./presentation.md#4-interactions-with-draw--model-idledrawredraw).
 
 ## Hành vi

@@ -147,11 +147,13 @@ tạo không đổi theo action.
 - Chọn **nhiều** → chỉ hiện "N components selected" + nút xoá hàng loạt.
 - Chọn **1** → panel riêng theo `type` (`panels/XxxPanel.tsx`) + `SharedFields.tsx` ở cuối.
 
-**`SharedFields.tsx`** (mọi loại): **X/Y/Width/Height**, **Effect** (hiệu ứng xuất hiện — dropdown hiện
-thẳng tên kỹ thuật `none`/`fadeIn`/`slideUp`/`pulse`/`bounce`, chưa có nhãn đẹp; CSS
-`landing-effect-*` trong `landingEffects.css`, chạy 1 lần lúc component mount), nút **Delete component**. Ngoại lệ **Winner** và **Lucky Wheel**: Position gộp
-vào cuối "Basic options" của panel riêng, ẩn Effect (entrance chỉ chạy 1 lần lúc mở Present Mode, vô
-nghĩa với 2 loại này).
+**`SharedFields.tsx`** (mọi loại): **X/Y/Width/Height**, nút **Delete component**. Ngoại lệ **Winner**
+và **Lucky Wheel**: Position gộp vào cuối "Basic options" của panel riêng thay vì hiện ở đây.
+
+Đã bỏ hẳn dropdown **Effect** (hiệu ứng xuất hiện chung `none`/`fadeIn`/`slideUp`/`pulse`/`bounce`, chạy
+1 lần lúc component mount) cùng field `effect` trên `BaseComponent` và CSS `landing-effect-*` trong
+`landingEffects.css` — tàn dư từ thiết kế cũ trước khi có "Interactions with Draw"/"Self Interactions"
+theo từng loại component, đứng ngoài 2 hệ đó nên dễ gây nhầm lẫn "còn chỗ nào set hiệu ứng nữa".
 
 ### Quy ước bố cục panel (giữ đồng nhất)
 
@@ -259,7 +261,7 @@ cố định 1920×1080; KHÔNG có thư viện đồ hoạ nào cài sẵn (Thr
 
 | Tier | Kỹ thuật | Mạnh | Giới hạn | Dùng cho |
 |---|---|---|---|---|
-| **1. CSS thuần** | transform/opacity/filter, `@keyframes` (file `.css` riêng như `landingEffects.css`), với animation vật lý thì ghi thẳng `style.transform` qua ref trong rAF (không setState mỗi frame) | Rẻ nhất, GPU tự tăng tốc, không dependency | Vài trăm DOM node là giật; không vẽ tự do được | Entrance effect, dim/glow, Spotlight của Prize, Digit Roller |
+| **1. CSS thuần** | transform/opacity/filter, `@keyframes` (file `.css` riêng như `landingEffects.css`), với animation vật lý thì ghi thẳng `style.transform` qua ref trong rAF (không setState mỗi frame) | Rẻ nhất, GPU tự tăng tốc, không dependency | Vài trăm DOM node là giật; không vẽ tự do được | Appear/Disappear của Winner Name, dim/glow, Spotlight của Prize, Digit Roller |
 | **2. Canvas 2D** | `<canvas>` + rAF, mảng particle trong closure/ref | Hàng trăm → 1-2 nghìn hạt vẫn mượt, vẽ tự do | Tự viết toàn bộ vật lý; vẫn là CPU vẽ | **Sweet spot** — toàn bộ nhóm Effects |
 | **3. WebGL / Three.js / PixiJS** | Thêm thư viện, shader GPU | Chục nghìn hạt, 3D thật, shader lửa/khói | Dependency lớn (Three.js lõi ~600KB+), đường cong học, rủi ro driver | CHỈ khi Tier 2 đã thử và không đủ |
 | **4. Asset ngoài** | Video/GIF/Lottie (`lottie-web` ~30KB)/SVG/Web Audio | Chất lượng cao nhất nếu có designer | Asset phải lưu cục bộ, nặng — phải quyết định base64 trong config hay file riêng + IPC TRƯỚC khi code | Hiệu ứng "wow" có sẵn asset |

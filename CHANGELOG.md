@@ -2,6 +2,45 @@
 
 Ghi lại các thay đổi đáng chú ý theo từng bản phát hành. Mục mới nhất ở trên cùng.
 
+## [2.0.3] — 2026-11-29
+
+### Dashboard — bỏ mục Overview, chỉ còn Draw History
+
+### Landing Builder — tự sửa cột/giải bị xoá, khoá tỉ lệ ảnh/video, làm lại panel Image/Video
+
+Chi tiết: `docs/landing/{builder,image,video,prize}.md`.
+
+- Fix cảnh báo "Column not found" kẹt vĩnh viễn ở Digit Roller cho field nó không hề dùng (ẩn khỏi
+  Panel theo template) — giờ chỉ kiểm field "Source" (`winnerDisplayField`) nó thật sự đọc.
+- Builder tự sửa cột Participant/giải đã bị xoá về giá trị mặc định hợp lệ trong vòng ~5s sau khi sửa
+  dữ liệu ở Participants/Prizes — không cần mở đúng Properties Panel của component bị lỗi như trước.
+- Bỏ **Fit** (Cover/Contain/Stretch) ở Image, Video, Prize Image — khung Width/Height giờ LUÔN khoá
+  đúng tỉ lệ ảnh/video gốc (kéo góc resize lẫn gõ tay số Width), kể cả landing cũ đã lưu lệch tỉ lệ từ
+  trước (tự sửa ngay khi mở lại).
+- Làm lại "Source" của Image/Video: gộp tên file + nút Choose/Replace thành 1 khung bấm được, bỏ nút
+  Remove riêng (muốn bỏ ảnh/video thì xoá cả component).
+- Video: bỏ 2 checkbox Loop/Muted độc lập, thay bằng 1 lựa chọn duy nhất **Autoplay / Autoplay with
+  Loop / Trigger with Draw** (radio loại trừ lẫn nhau) + **Volume** (0-100) thay cho Muted. Landing cũ
+  tự chuyển đổi khi mở lại.
+- Đổi tên panel "Prize Image" thành "Prize".
+- Bỏ hẳn dropdown **Effect** (hiệu ứng xuất hiện chung none/fadeIn/slideUp/pulse/bounce) — tàn dư từ
+  thiết kế cũ trước khi có "Interactions with Draw"/"Self Interactions", nằm ngoài cả 2 hệ đó.
+
+### Multiple Draw — tự tính độ nghỉ cho đủ thời gian hiện hiệu ứng Trigger with Draw
+
+Chi tiết công thức: `docs/landing/button.md` mục "Công thức nghỉ giữa 2 người trong Multiple Draw".
+
+- Trước đây Multiple Draw chỉ nghỉ đúng `multipleDrawPaceMs` cố định giữa mỗi người — nếu trang có
+  component Trigger with Draw (vd Winner Name) đặt `appearDelayMs` dài hơn tổng thời gian đó, hiệu ứng
+  bị lượt kế tiếp cắt ngang: lượt đầu còn kịp hiện (được "lợi" thêm thời gian), lượt 2 trở đi chỉ kịp
+  hiện chớp nhoáng rồi biến mất ngay — bug người dùng báo lại khi dùng thật.
+- `computeDrawCycleRevealDelayMs` (`types.ts`) quét mọi component đang bật Trigger with Draw trên trang,
+  tính khoảng cần thiết (`1000ms cố định + delay hiện lớn nhất` trong số đó), `multipleDrawPaceMs` giờ
+  là mức SÀN — tổng thời gian nghỉ thực tế luôn ≥ mức cần để lượt vừa hiện có đúng `multipleDrawPaceMs`
+  thời gian hiện trọn vẹn trước khi lượt kế bắt đầu ẩn nó, không bao giờ rút ngắn lại.
+- Không ảnh hưởng gì nếu trang không có component Trigger with Draw nào, hoặc hiệu ứng đã đủ nhanh so
+  với `multipleDrawPaceMs` đang đặt — hành vi giữ nguyên như cũ trong các trường hợp đó.
+
 ## [2.0.2] — 2026-11-26
 
 ### Cloud Sync — Builder/Data Editor đồng bộ ngay cả khi Present đang mở

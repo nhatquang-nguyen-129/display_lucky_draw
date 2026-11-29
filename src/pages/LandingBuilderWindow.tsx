@@ -11,11 +11,14 @@ import { COMPONENT_REGISTRY, createComponentAt } from "@/components/landing/comp
 import { useConfigHistory } from "@/components/landing/useConfigHistory";
 import {
   AnchorEditTarget,
+  availableParticipantColumns,
   ButtonComponent,
   computeDigitRollerFitHeight,
   computeOutputFrameHeight,
   DEFAULT_PRIZE_GROUP_EFFECT,
   DEFAULT_PRIZE_STAGE_EFFECT,
+  healMissingColumnBindings,
+  healMissingPrizeBinding,
   LandingComponent,
   LandingComponentType,
   LandingConfig,
@@ -143,6 +146,32 @@ export default function LandingBuilderWindow() {
     const interval = setInterval(load, 5000);
     return () => clearInterval(interval);
   }, [sessionId]);
+
+  // Tự sửa cột Participant/giải đã bị xoá mà 1 component đang bind tới (xem healMissingColumnBindings/
+  // healMissingPrizeBinding trong types.ts) — chạy ngay khi participants/prizes poll ra dữ liệu mới
+  // (2 effect ở trên), KHÔNG cần người dùng mở đúng Properties Panel của component đó như badge cảnh
+  // báo trước đây yêu cầu (bug người dùng báo lại: Digit Roller không có ô nào để sửa field bị ẩn theo
+  // template, cảnh báo kẹt vĩnh viễn). Tự dừng lại khi không còn gì cần sửa (patch rỗng), không lặp vô
+  // hạn dù effect phụ thuộc vào chính `config` vừa bị nó sửa.
+  useEffect(() => {
+    if (!config) return;
+    const availableCols = availableParticipantColumns(participants);
+    const prizeIds = new Set(prizes.map((p) => p.id));
+    let changed = false;
+    const nextComponents = config.components.map((c) => {
+      const colPatch = healMissingColumnBindings(c, availableCols);
+      const prizePatch = healMissingPrizeBinding(c, prizeIds);
+      if (!colPatch && !prizePatch) return c;
+      changed = true;
+      return { ...c, props: { ...c.props, ...colPatch, ...prizePatch } } as LandingComponent;
+    });
+    if (!changed) return;
+    updateConfig((prev) => ({ ...prev, components: nextComponents }), {
+      commit: true,
+      label: "Fixed missing column/prize reference",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [participants, prizes, config]);
 
   // Truyền xuống LandingCanvas -> LandingRenderer để Prize Image hiện ĐÚNG ảnh giải thật ngay trên
   // canvas Builder (trước đây canvas không nhận `data` gì cả nên component đó luôn rơi vào nhánh
@@ -822,7 +851,9 @@ export default function LandingBuilderWindow() {
                 {selectedIds.length > 1
                   ? `${selectedIds.length} components selected`
                   : selected
-                    ? selected.type.replace(/([A-Z])/g, " $1")
+                    ? selected.type === "prizeImage"
+                      ? "Prize"
+                      : selected.type.replace(/([A-Z])/g, " $1")
                     : "No selection"}
               </span>
               <button onClick={() => setShowPanel(false)} className="text-base-500 hover:text-base-200">

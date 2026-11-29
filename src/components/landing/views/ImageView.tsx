@@ -23,7 +23,7 @@ export default function ImageView({
   // drawRevealHooks.ts.
   resetSeq?: number;
 }) {
-  const { srcDataUrl, fit, borderRadius, syncWithDraw, drawCycle } = component.props;
+  const { srcDataUrl, borderRadius, syncWithDraw, drawCycle } = component.props;
   const latest = data?.results[0];
   // Lọc theo Prize đã gán (nếu có) + chỉ lượt LIVE — xem drawCycleResultId trong types.ts.
   const liveResultId = drawCycleResultId(latest, drawCycle);
@@ -55,7 +55,9 @@ export default function ImageView({
         alt=""
         className="h-full w-full"
         style={{
-          objectFit: fit === "stretch" ? "fill" : fit,
+          // Khung Width/Height luôn khoá đúng tỉ lệ ảnh gốc khi resize (xem LandingCanvas.tsx) — không
+          // còn field `fit` để chọn, "contain" luôn an toàn (không cắt/méo ảnh dù lệch vài px làm tròn).
+          objectFit: "contain",
           borderRadius,
           filter: `brightness(${brightness}) blur(${blurPx}px)`,
           transition: "filter 500ms ease",
