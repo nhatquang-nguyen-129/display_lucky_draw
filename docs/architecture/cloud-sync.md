@@ -343,7 +343,7 @@ mở sau `doInit()` dùng phiên sót lại đó gọi `/v1/logout` nhả khoá 
 
 `electron/auth.ts` lưu `{workerUrl, accountId, sessionToken}` mã hoá qua Electron `safeStorage` (OS
 keychain) ở `app.getPath("userData")/auth-session.enc` — **CỐ Ý KHÔNG** theo pattern
-`data/.cloud-sync.json` cũ (file JSON plaintext trong thư mục portable): đây là credential thật, không
+`data/.cloud-sync.json` cũ (file JSON plaintext trong thư mục dữ liệu, thời còn bản portable): đây là credential thật, không
 nên đi theo khi ai đó copy `data/` sang máy/USB khác. `safeStorage.isEncryptionAvailable()` là `false`
 (hiếm, vài cấu hình Linux không có keyring) → không lưu gì, bắt login lại mỗi lần mở app thay vì âm
 thầm ghi plaintext.
