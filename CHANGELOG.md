@@ -2,6 +2,33 @@
 
 Ghi lại các thay đổi đáng chú ý theo từng bản phát hành. Mục mới nhất ở trên cùng.
 
+## [2.1.0] — 2026-11-29
+
+### Ràng buộc version app tuyệt đối — bản cũ không mở được, không ghi được lên cloud
+
+Chi tiết: `docs/architecture/cloud-sync.md` mục "Ràng buộc version app".
+
+- Worker prod lưu version mới nhất (`LATEST_APP_VERSION`, sửa trên Cloudflare Dashboard). App thấp hơn →
+  màn **This version is out of date** ngay khi mở, trước cả Login, có nút tải bản mới từ GitHub Releases.
+- Worker từ chối (HTTP 426) đăng nhập + mọi thao tác ghi từ bản cũ — chặn được cả các bản 2.0.0–2.0.3 đã
+  phát ra trước đây (màn Login hiện lời nhắn tải bản mới).
+- Máy đang chạy dở lúc nâng version không bị đá ra: vẫn quay số bình thường, chỉ ngừng đồng bộ + hiện thanh
+  cảnh báo; cài bản mới rồi đăng nhập lại là tự đẩy tiếp.
+- **Phát hành**: tạo GitHub Release TRƯỚC, rồi mới nâng `LATEST_APP_VERSION` (`docs/deploy/release.md`
+  bước 6).
+
+### Thanh trạng thái chung dưới thanh tab
+
+Chi tiết: `docs/architecture/cloud-sync.md` mục "Thanh trạng thái".
+
+- Cửa sổ chính có 1 thanh trạng thái ngay dưới thanh tab: 1 dòng, 1 chấm (xám = đang đồng bộ/trung tính,
+  xanh = cloud đã nhận xong, đỏ = lỗi), mỗi trạng thái là 1 câu ngắn trọn vẹn.
+- Mọi thay đổi ở bất kỳ đâu chỉ báo chung "Changes are syncing to the cloud..." rồi "All changes are synced
+  to the cloud." — bỏ khung "Prize updated successfully" riêng trong trang Prizes, khung lỗi import trong
+  Participants, dòng thông báo trong Settings → Accounts (đều chuyển lên thanh này).
+- Mất mạng ở cửa sổ chính báo trên thanh này thay cho popup (Builder/Data Editor vẫn dùng popup); app quá cũ
+  giữa phiên báo đỏ trên thanh này kèm nút Download.
+
 ## [2.0.3] — 2026-11-29
 
 ### Dashboard — bỏ mục Overview, chỉ còn Draw History

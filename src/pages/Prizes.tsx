@@ -87,7 +87,7 @@ export default function Prizes() {
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" } | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Prize | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  // Không tự hiện thông báo "đã lưu" — StatusBar chung (dưới TabBar) tự báo mọi thay đổi theo trạng thái đồng bộ.
 
   const refresh = () => {
     if (activeSessionId) window.api.prizes.list(activeSessionId).then(setItems);
@@ -123,8 +123,7 @@ export default function Prizes() {
     setShowForm(true);
   }
 
-  function handleSaved(message: string) {
-    setToast(message);
+  function handleSaved() {
     refresh();
   }
 
@@ -199,15 +198,6 @@ export default function Prizes() {
           </Button>
         </div>
       </header>
-
-      {toast && (
-        <div className="mb-4 flex items-center justify-between rounded-lg border border-teal-500/30 bg-teal-500/10 px-4 py-2 text-sm text-teal-400">
-          {toast}
-          <button onClick={() => setToast(null)} className="text-teal-400/70 hover:text-teal-400">
-            ×
-          </button>
-        </div>
-      )}
 
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-base-800 px-4 py-10 text-center text-sm text-base-500">

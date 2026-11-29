@@ -27,6 +27,7 @@ import {
 } from "./db";
 import { flushDirty, setAuthContext, syncAll } from "./cloudSync";
 import { WORKER_URL } from "./config/cloudEnv";
+import { APP_VERSION_HEADER, OutdatedInfo, getOutdated, reportLatest } from "./appVersion";
 
 const SESSION_FILE = path.join(app.getPath("userData"), "auth-session.enc");
 const DEVICE_ID_FILE = path.join(app.getPath("userData"), "device-id.txt");
@@ -109,7 +110,7 @@ function normalizeWorkerUrl(raw: string): string | null {
 // fetch/Worker) — người dùng thường (không phải admin) chỉ cần biết "sai mã"/"máy khác đang dùng"/
 // "mất mạng", không cần debug. Chi tiết gốc vẫn log ra console cho admin/dev tự xem khi cần.
 async function call(workerUrl: string, token: string | null, pathname: string, init: RequestInit = {}): Promise<Response> {
-  const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
+  const headers: Record<string, string> = { ...(init.headers as Record<string, string>), [APP_VERSION_HEADER]: app.getVersion() };
   if (token) headers.Authorization = `Bearer ${token}`;
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   let res: Response;
@@ -124,8 +125,10 @@ async function call(workerUrl: string, token: string | null, pathname: string, i
     throw new AuthNetworkError("Can't reach the server. Check your internet connection and try again.");
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    const body = (await res.json().catch(() => null)) as { error?: string; latestVersion?: string; downloadUrl?: string } | null;
     console.warn(`[auth] ${pathname} failed (HTTP ${res.status}):`, body?.error);
+    // 426 = app quá cũ (xem appVersion.ts) — ghi nhận để màn đầu chuyển sang "This version is out of date".
+    if (res.status === 426) reportLatest(body?.latestVersion, body?.downloadUrl);
     if (res.status >= 500 || res.status === 429) {
       throw new AuthNetworkError("The server is temporarily unavailable. Please try again in a moment.", res.status);
     }
@@ -222,7 +225,10 @@ let activated = true;
 async function fetchActivated(): Promise<boolean | null> {
   try {
     const res = await call(WORKER_URL, null, "/v1/status");
-    return ((await res.json()) as { activated: boolean }).activated;
+    const data = (await res.json()) as { activated: boolean; latestVersion?: string | null; downloadUrl?: string };
+    // Cùng 1 request với trạng thái kích hoạt — không tốn thêm request nào cho việc kiểm tra version.
+    reportLatest(data.latestVersion, data.downloadUrl);
+    return data.activated;
   } catch (err) {
     if (err instanceof AuthNetworkError) return null;
     // Worker cũ chưa có route /v1/status (404...) — coi như đã kích hoạt, hiện màn đăng nhập.
@@ -281,7 +287,8 @@ export async function getSession(): Promise<PublicSession | null> {
 export type StartupStatus =
   | { status: "ok"; session: PublicSession }
   | { status: "logged-out"; activated: boolean }
-  | { status: "offline" };
+  | { status: "offline" }
+  | ({ status: "outdated" } & OutdatedInfo);
 
 /** Cổng vào app (`<RequireAuth>` trong App.tsx): đã đăng nhập / cần login (kèm đã kích hoạt chưa) / không
  *  có mạng. Chưa đăng nhập thì hỏi lại trạng thái kích hoạt mỗi lần (vd vừa logout, máy khác vừa kích hoạt). */
@@ -291,6 +298,9 @@ export async function getStartupStatus(): Promise<StartupStatus> {
   if (startupOffline) return { status: "offline" };
   const result = await fetchActivated();
   if (result === null) return { status: "offline" };
+  // Ràng buộc tuyệt đối: app thấp hơn bản mới nhất trên Worker → chặn TRƯỚC màn Login/Activate.
+  const outdated = getOutdated();
+  if (outdated) return { status: "outdated", ...outdated };
   activated = result;
   return { status: "logged-out", activated };
 }

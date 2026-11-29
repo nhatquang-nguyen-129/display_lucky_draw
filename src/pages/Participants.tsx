@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useStatus } from "@/context/StatusContext";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import Button from "@/components/Button";
@@ -20,7 +21,9 @@ const PARTICIPANTS_POLL_MS = 2000;
 export default function Participants() {
   const { activeSessionId, activeSession } = useSession();
   const [items, setItems] = useState<Participant[]>([]);
-  const [importError, setImportError] = useState<string | null>(null);
+  // Lỗi import hiện ở StatusBar chung (dưới TabBar). setImportError(null) giữ lại cho các chỗ gọi cũ — no-op.
+  const { notify } = useStatus();
+  const setImportError = (msg: string | null) => notify(msg, "error");
 
   // Preview RAW, giống hệt cột đang hiện trong Data Editor trước khi gán nhãn — không còn ép cứng 4
   // cột Name/Code/Phone/Email (import generic để trống chúng cho tới khi được gán Data Type, xem
@@ -190,12 +193,6 @@ export default function Participants() {
           </Button>
         </div>
       </header>
-
-      {importError && (
-        <div className="mb-4 flex-shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 text-sm text-red-400">
-          {importError}
-        </div>
-      )}
 
       {/* Bảng preview — chỉ để xem nhanh, không có thao tác sửa/xoá từng dòng. Cột hiện RAW y hệt
           Data Editor (không ép cứng Name/Code/Phone/Email) — overflow-auto (dọc lẫn ngang) vì file

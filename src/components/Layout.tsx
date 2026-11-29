@@ -3,7 +3,8 @@ import Sidebar from "./Sidebar";
 import TabBar from "./TabBar";
 import { SessionProvider } from "@/context/SessionContext";
 import SessionConflictDialog from "./SessionConflictDialog";
-import ReconnectPopup from "./ReconnectPopup";
+import StatusBar from "./StatusBar";
+import { StatusProvider } from "@/context/StatusContext";
 
 export default function Layout() {
   // Landing Page Builder cần toàn bộ chiều rộng/cao cho canvas 3 cột — không dùng khung
@@ -15,8 +16,12 @@ export default function Layout() {
 
   return (
     <SessionProvider>
+      <StatusProvider>
       <div className="flex h-screen w-screen flex-col overflow-hidden">
         <TabBar />
+        {/* Thanh trạng thái chung: thông báo thao tác, mất mạng, app quá cũ, đồng bộ cloud — xem StatusBar.tsx.
+            Thay cho popup ReconnectPopup ở cửa sổ chính (Builder/Data Editor vẫn dùng popup). */}
+        <StatusBar />
         <div className="flex flex-1 overflow-hidden">
           <Sidebar />
           <main className="flex-1 overflow-y-auto bg-base-950">
@@ -37,7 +42,7 @@ export default function Layout() {
         </div>
       </div>
       <SessionConflictDialog />
-      <ReconnectPopup />
+      </StatusProvider>
     </SessionProvider>
   );
 }

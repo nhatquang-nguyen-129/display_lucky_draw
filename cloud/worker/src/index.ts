@@ -31,6 +31,54 @@ export interface Env {
   // Secret, đặt ở Dashboard (Settings → Variables and Secrets, tick Secret) hoặc `wrangler secret put
   // ADMIN_TOKEN`. Dùng làm ACCESS CODE: kích hoạt lần đầu + đặt lại mật khẩu admin.
   ADMIN_TOKEN: string;
+  // Biến thường (KHÔNG phải secret), đặt ở Dashboard → Worker → Settings → Variables and Secrets (giữ lại
+  // qua mỗi lần deploy nhờ `keep_vars = true` trong wrangler.toml). Version app mới nhất, vd "2.0.4" — app
+  // thấp hơn bị chặn tuyệt đối (xem checkAppVersion). Bỏ trống = không kiểm tra (Worker dev).
+  LATEST_APP_VERSION?: string;
+  // Link tải bản mới hiện trong thông báo chặn. Bỏ trống = DEFAULT_DOWNLOAD_URL.
+  DOWNLOAD_URL?: string;
+}
+
+const DEFAULT_DOWNLOAD_URL = "https://github.com/nhatquang-nguyen-129/display_lucky_draw/releases/latest";
+
+/* ---------------- Version app (ràng buộc tuyệt đối) ---------------- */
+
+// "2.0.3" → [2,0,3]; chuỗi không hợp lệ → null (coi như quá cũ).
+function parseVersion(v: string | null | undefined): number[] | null {
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec((v ?? "").trim());
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+function isOutdated(client: string | null, latest: string): boolean {
+  const c = parseVersion(client);
+  const l = parseVersion(latest);
+  if (!l) return false; // biến cấu hình sai định dạng — không chặn nhầm cả hệ thống
+  if (!c) return true; // app 2.0.0–2.0.3 không gửi X-App-Version → coi là quá cũ
+  for (let i = 0; i < 3; i++) if (c[i] !== l[i]) return c[i] < l[i];
+  return false;
+}
+
+function versionInfo(env: Env): { latestVersion: string | null; downloadUrl: string } {
+  return { latestVersion: env.LATEST_APP_VERSION?.trim() || null, downloadUrl: env.DOWNLOAD_URL?.trim() || DEFAULT_DOWNLOAD_URL };
+}
+
+/**
+ * Ràng buộc tuyệt đối: app thấp hơn LATEST_APP_VERSION KHÔNG được đăng nhập và KHÔNG được ghi gì lên cloud
+ * (tránh bản cũ âm thầm làm mất dữ liệu bản mới — vd Builder cũ lọc bỏ component nó không biết rồi Save).
+ * Chỉ cho qua: /v1/status (app mới cần đọc version để hiện màn "Update required"), logout + heartbeat (máy
+ * đang chạy dở sự kiện không bị đá ra giữa chừng, vẫn nhả được khoá phiên) và mọi GET (đọc không gây xung đột).
+ * HTTP 426 — KHÔNG dùng 401/403 (app sẽ hiểu nhầm là phiên bị thu hồi).
+ */
+function checkAppVersion(request: Request, env: Env) {
+  const { latestVersion, downloadUrl } = versionInfo(env);
+  if (!latestVersion) return;
+  const client = request.headers.get("X-App-Version");
+  if (!isOutdated(client, latestVersion)) return;
+  throw new HttpError(
+    426,
+    `This version of Lucky Draw Studio${client ? ` (${client})` : ""} is out of date. Download the latest version (${latestVersion}) at ${downloadUrl}`,
+    { latestVersion, downloadUrl }
+  );
 }
 
 interface PasswordHash {
@@ -92,14 +140,14 @@ export default {
     try {
       return await route(request, env);
     } catch (err) {
-      if (err instanceof HttpError) return json({ error: err.message }, err.status);
+      if (err instanceof HttpError) return json({ error: err.message, ...err.extra }, err.status);
       return json({ error: `Internal error: ${(err as Error).message}` }, 500);
     }
   },
 };
 
 class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public extra?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -113,6 +161,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   const [, resource, a, b, c] = parts;
 
   if (resource === "status" && !a && method === "GET") return status(env);
+  if (method !== "GET" && resource !== "logout" && resource !== "heartbeat") checkAppVersion(request, env);
   if (resource === "admin" && a === "verify-access-code" && !b && method === "POST") return verifyAccessCode(request, env);
   if (resource === "admin" && a === "activate" && !b && method === "POST") return activateAdmin(request, env);
   if (resource === "admin" && a === "reset-password" && !b && method === "POST") return resetAdminPassword(request, env);
@@ -335,7 +384,7 @@ async function getActivatedAdminId(env: Env): Promise<string | null> {
 // Công khai (không cần đăng nhập) — app hỏi lúc mở để biết hiện màn Access Code (chưa kích hoạt) hay màn
 // đăng nhập username/password (đã kích hoạt). Không lộ thông tin gì khác.
 async function status(env: Env): Promise<Response> {
-  return json({ activated: !!(await getActivatedAdminId(env)) });
+  return json({ activated: !!(await getActivatedAdminId(env)), ...versionInfo(env) });
 }
 
 // Bước 1 của màn kích hoạt: chỉ KIỂM TRA Access Code (chưa tạo gì) để app chuyển sang bước "Create Admin

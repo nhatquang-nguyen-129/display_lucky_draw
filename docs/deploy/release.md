@@ -147,6 +147,23 @@ git push
 git push origin "v$v"
 ```
 
+**Bước 6 — BẮT BUỘC khi phát hành version mới: GitHub Release rồi mới nâng version trên Worker prod.**
+App bị khoá version tuyệt đối (xem [cloud-sync.md → Ràng buộc version app](../architecture/cloud-sync.md#ràng-buộc-version-app--tuyệt-đối-electronappversionts)):
+bản nào thấp hơn `LATEST_APP_VERSION` trên Worker prod đều không mở/đăng nhập được. Làm ĐÚNG thứ tự:
+
+1. Tạo GitHub Release cho tag `v<version>` (github.com → repo → Releases → Draft a new release), đính kèm
+   `…-Setup.exe`, `…-win.zip` (+ `…-mac.zip` nếu có) và `README.txt`. Repo phải public, không thì
+   người dùng bấm Download ra trang 404.
+2. Kiểm tra link `https://github.com/nhatquang-nguyen-129/display_lucky_draw/releases/latest` mở ra đúng
+   bản vừa phát, tải được file.
+3. Cloudflare Dashboard → Workers & Pages → `prod` → Settings → Variables and Secrets → sửa
+   `LATEST_APP_VERSION` thành `<version>` (biến thường, KHÔNG tick Secret) → Deploy. Có hiệu lực ngay:
+   mọi máy bản cũ mở app/đăng nhập bị chặn, máy đang chạy dở thì ngừng đồng bộ (không bị đá ra).
+4. **Đừng nâng biến này lúc đang có sự kiện chạy** bằng bản cũ — máy đó sẽ ngừng đồng bộ lên cloud tới khi
+   cài bản mới. Nâng trước/sau sự kiện.
+
+Làm ngược (nâng biến trước khi có Release) → mọi người bị chặn mà link tải chưa có bản mới.
+
 **Tóm tắt 1 khối** (build thường, không đổi version):
 
 ```powershell

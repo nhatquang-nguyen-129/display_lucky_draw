@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useStatus } from "@/context/StatusContext";
 import { AccountRow, AdminSessionRow, PublicSession } from "@/types";
 import Modal from "@/components/Modal";
 import { BusyIndicator } from "@/components/Spinner";
@@ -53,8 +54,11 @@ function AccountsAdminCard() {
   const [accounts, setAccounts] = useState<AccountRow[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // Kết quả thao tác (thành công/lỗi) hiện ở StatusBar chung dưới TabBar. Gọi setNotice(null)/setError(null)
+  // giữ nguyên ở các chỗ cũ — notify(null) không làm gì.
+  const { notify } = useStatus();
+  const setError = (msg: string | null) => notify(msg, "error");
+  const setNotice = (msg: string | null) => notify(msg, "success");
   const [creating, setCreating] = useState(false);
   const [resetTarget, setResetTarget] = useState<AccountRow | null>(null);
   const [sessionsTarget, setSessionsTarget] = useState<AccountRow | null>(null);
@@ -139,7 +143,7 @@ function AccountsAdminCard() {
               onClick={() =>
                 void runAction(
                   () => window.api.auth.setAccountDisabled({ accountId: selected.accountId, disabled: false }),
-                  `"${selected.username}" enabled.`
+                  `Account "${selected.username}" was enabled.`
                 )
               }
               disabled={busy}
@@ -168,11 +172,6 @@ function AccountsAdminCard() {
           </button>
         </div>
       </div>
-
-      {notice && <p className="mt-3 text-sm text-teal-500">{notice}</p>}
-      {error && (
-        <div className="mt-3 rounded-md border border-danger-500/30 bg-danger-500/10 px-3 py-2 text-sm text-danger-500">{error}</div>
-      )}
 
       <div className={`${ACCOUNTS_TABLE} mt-5`}>
         {accounts && accounts.length > 0 && (
@@ -276,7 +275,7 @@ function AccountsAdminCard() {
           onClose={() => setCreating(false)}
           onCreated={async (username) => {
             setCreating(false);
-            setNotice(`Account "${username}" created. Share the username and password with that team.`);
+            setNotice(`Account "${username}" was created, so share the username and password with that team.`);
             await load();
           }}
         />
@@ -289,7 +288,7 @@ function AccountsAdminCard() {
           account={resetTarget}
           onClose={() => setResetTarget(null)}
           onDone={() => {
-            setNotice(`Password updated for "${resetTarget.username}".`);
+            setNotice(`The password for "${resetTarget.username}" was updated.`);
             setResetTarget(null);
           }}
         />
@@ -312,7 +311,7 @@ function AccountsAdminCard() {
                 kind === "logout"
                   ? window.api.auth.forceLogoutAccount(account.accountId)
                   : window.api.auth.setAccountDisabled({ accountId: account.accountId, disabled: true }),
-              kind === "logout" ? `"${account.username}" was signed out.` : `"${account.username}" disabled.`
+              kind === "logout" ? `Account "${account.username}" was signed out.` : `Account "${account.username}" was disabled.`
             );
             setConfirmAction(null);
           }}
@@ -519,7 +518,7 @@ function AccountSessionsModal({ account, onClose, onChanged }: { account: Accoun
     try {
       const r = await window.api.auth.restoreDeletedSession({ accountId: account.accountId, sessionId: row.sessionId });
       if ("error" in r) return setError(r.error);
-      setNotice(`"${row.sessionName}" restored — it will reappear for ${account.username} on their next sync.`);
+      setNotice(`"${row.sessionName}" was restored and will reappear for ${account.username} on their next sync.`);
       await load();
       onChanged();
     } finally {

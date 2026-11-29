@@ -13,6 +13,9 @@
 name = "prod"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"
+# Giữ nguyên biến thường đặt trên Dashboard (LATEST_APP_VERSION, DOWNLOAD_URL — xem Env trong src/index.ts)
+# qua mỗi lần `wrangler deploy`; không có dòng này thì deploy xoá sạch biến không khai báo trong file.
+keep_vars = true
 
 [[r2_buckets]]
 binding = "BUCKET"

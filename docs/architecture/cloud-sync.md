@@ -93,15 +93,52 @@ cần đợi 90 giây, dùng khi 1 máy bị treo/mất mà team cần vào acco
 - **Mở app lúc không có mạng** (hoặc Worker lỗi 5xx): không vào được app — màn **"No internet
   connection"** + nút Retry (`src/App.tsx` `<RequireAuth>`, `auth.getStartupStatus()`/`retryStartup()`).
   Có mạng lại bấm Retry → về màn đăng nhập (mỗi lần mở app đều phải đăng nhập, xem mục dưới).
-- **Mất mạng khi ĐANG dùng app KHÔNG tự đăng xuất** (`startHeartbeat()`): hiện **popup "Connection lost —
-  reconnecting..."** (`ReconnectPopup.tsx`) ở cửa sổ chính, Landing Builder và Data Editor — KHÔNG hiện ở
-  cửa sổ Present (đang chiếu lên LED, khán giả sẽ thấy; main.ts không gửi sự kiện tới cửa sổ đó). Quay số
+- **Mất mạng khi ĐANG dùng app KHÔNG tự đăng xuất** (`startHeartbeat()`): cửa sổ chính báo ở **thanh trạng
+  thái** dưới TabBar (chấm đỏ "Connection lost and waiting to reconnect...", xem mục "Thanh trạng thái");
+  Landing Builder và Data Editor (cửa sổ riêng, không có thanh trạng thái) hiện **popup "Connection lost —
+  reconnecting..."** (`ReconnectPopup.tsx`, tự đóng; "Hide" chỉ ẩn tới lần mất mạng kế tiếp). KHÔNG hiện gì
+  ở cửa sổ Present (đang chiếu lên LED, khán giả sẽ thấy; main.ts không gửi sự kiện tới cửa sổ đó). Quay số
   vẫn chạy bình thường, Confirm lúc mất mạng được đánh dấu "chưa đồng bộ" và tự đẩy khi có mạng lại
-  (heartbeat thành công lại → `syncAll()`). Popup tự đóng; "Hide" chỉ ẩn tới lần mất mạng kế tiếp.
+  (heartbeat thành công lại → `syncAll()`).
 - **Chỉ đăng xuất khi server trả 401/403** (bị phiên khác chiếm, Force logout, account bị Disable —
   `isSessionInvalid()` trong `auth.ts`). Lỗi 5xx/429 (server lỗi tạm thời) xử lý y như mất mạng. Đăng xuất
   cục bộ (IPC `auth:revoked`) quay về màn Login ở cửa sổ chính — cửa sổ phụ đang mở vẫn chạy bình thường,
   phần chưa đồng bộ vẫn giữ cờ trên đĩa, lần login sau tự đẩy tiếp.
+
+### Ràng buộc version app — TUYỆT ĐỐI (`electron/appVersion.ts`)
+
+Mọi người được tải app tự do, nên rất dễ có nhiều bản khác nhau cùng dùng 1 account. Khoá `baseVersion`
+đã chặn chuyện **đè** dữ liệu, nhưng KHÔNG chặn được bản cũ **âm thầm làm mất** dữ liệu của bản mới (vd
+Builder bản cũ lọc bỏ component nó không biết lúc mở, Save → bản thiếu component lên cloud như 1 lần sửa
+hợp lệ). Vì vậy chủ dự án chốt (2026-11-29): **chỉ đúng bản mới nhất được dùng** — không có mức "cảnh báo
+nhưng vẫn cho dùng".
+
+- Worker prod có biến thường (KHÔNG phải secret) **`LATEST_APP_VERSION`** (vd `2.0.4`) và tuỳ chọn
+  `DOWNLOAD_URL` (mặc định `https://github.com/nhatquang-nguyen-129/display_lucky_draw/releases/latest`),
+  đặt ở Dashboard → Worker `prod` → Settings → Variables and Secrets — sửa là có hiệu lực ngay, không cần
+  deploy. `keep_vars = true` trong `wrangler.toml` giữ biến này qua mỗi lần `wrangler deploy`. Bỏ trống =
+  không kiểm tra (Worker `dev` để trống).
+- Mọi request từ app gửi header `X-App-Version` (`auth.ts` + `cloudSync.ts`).
+- **Mở app**: `GET /v1/status` (request vốn đã gọi để biết đã kích hoạt chưa — không tốn thêm request)
+  trả thêm `latestVersion`/`downloadUrl`. App thấp hơn → màn **"This version is out of date"** thay cho mọi màn
+  khác, trước cả Login/Activate (`App.tsx`): nút **Download latest version** (mở trang GitHub Releases) +
+  **Check again**. Không có lối vào app.
+- **Worker từ chối HTTP 426** mọi request không phải `GET` (trừ `/v1/logout`, `/v1/heartbeat`) khi
+  `X-App-Version` thấp hơn `LATEST_APP_VERSION`, hoặc thiếu/sai định dạng. Đây là chốt chặn thật:
+  - App **2.0.0–2.0.3** (phát ra TRƯỚC khi có tính năng này, không gửi header) bấm Sign in → bị từ chối, màn
+    Login hiện nguyên văn lời nhắn "This version of Lucky Draw Studio is out of date. Download the latest
+    version (x.y.z) at …" (code cũ vốn hiện lỗi của server) — chặn được cả bản đã phát ra.
+  - Không bao giờ có thao tác ghi (Push, asset, xoá session, quản lý account) nào từ bản cũ lọt lên cloud.
+- **Không đá ra giữa sự kiện**: heartbeat/logout/mọi `GET` vẫn cho qua — máy đang chạy dở lúc nâng
+  `LATEST_APP_VERSION` vẫn quay số/trình chiếu bình thường tới lúc tắt app. Từ lần đồng bộ kế tiếp thì bị
+  426: dữ liệu vẫn lưu trên máy + giữ cờ "chưa đồng bộ", thanh trạng thái của cửa sổ chính chuyển chấm đỏ
+  "This version is out of date, so please install the latest version." kèm nút Download (ưu tiên cao nhất,
+  giữ nguyên tới khi tắt app). Cài bản mới rồi đăng nhập lại (cùng máy, cùng thư mục dữ liệu) → tự đẩy tiếp
+  phần chưa đồng bộ.
+- Bản CAO hơn `LATEST_APP_VERSION` không bị chặn (lỡ quên tăng biến sau khi phát hành không khoá cả hệ
+  thống). Biến sai định dạng → bỏ qua, không chặn nhầm.
+- 426 có chủ ý, KHÔNG dùng 401/403 — app hiểu 401/403 là "phiên bị thu hồi" và đăng xuất.
+- Thứ tự khi phát hành bản mới: xem [`docs/deploy/release.md`](../deploy/release.md) bước 6.
 
 ## Dữ liệu theo account — `data/accounts/<accountId>/`
 
@@ -233,7 +270,29 @@ chính của mục tiêu "gần realtime" (mạng upload ~3Mbps mất 30–40 gi
 hộp thoại **"Wait" / "Quit anyway"** (Wait = thử thêm tối đa 30 giây rồi hỏi lại). Chọn gì thì cờ vẫn còn
 trên đĩa — lần login sau account này trên máy này tự đẩy tiếp.
 
-### Chấm trạng thái
+### Thanh trạng thái (`src/components/StatusBar.tsx`)
+
+Cửa sổ chính có ĐÚNG 1 thanh trạng thái ngay dưới TabBar, trên mọi trang thao tác (`Layout.tsx`): **1 dòng,
+1 chấm tín hiệu**, mỗi trạng thái là **1 câu trọn vẹn, ngắn, KHÔNG dùng dấu gạch nối "—"**. Màu chấm theo
+trạng thái CLOUD: **xám** = trung tính hoặc đã lưu trên máy nhưng đang đồng bộ, **xanh** = CHỈ khi cloud đã
+nhận xong, **đỏ** = mọi lỗi. KHÔNG nói cụ thể đang đổi gì (prize/participant/landing...) — thanh tự suy ra từ
+trạng thái đồng bộ của tab đang mở, các trang không tự hiện khung "đã lưu" riêng nữa (trước đây khung trong
+trang + cảnh báo khác hiện chồng lên nhau làm người dùng rối).
+
+| Ưu tiên | Chấm | Câu |
+|---|---|---|
+| 1 | Đỏ | This version is out of date, so please install the latest version. (+ nút Download — app bị Worker báo 426 giữa phiên) |
+| 2 | Đỏ | Connection lost and waiting to reconnect... |
+| 3 | Đỏ/xanh | Thông báo KHÔNG thuộc dữ liệu session qua `useStatus().notify` (`src/context/StatusContext.tsx`): lỗi import participant (đỏ), thao tác admin trong Settings (xanh — đã xong trên Worker) |
+| 4 | Đỏ | Sync failed and is retrying automatically... |
+| 5 | Xám | Changes are syncing to the cloud... (tab có thay đổi chưa đồng bộ / đang đồng bộ) |
+| 6 | Xanh | All changes are synced to the cloud. (tab vừa chuyển từ "có thay đổi" sang "đã lên cloud", giữ 5s; chuyển tab KHÔNG báo xanh) |
+| 7 | Xám | Ready |
+
+Thông báo mới thêm sau này theo đúng nguyên tắc trên (1 câu, ngắn, không "—", không vẽ khung riêng trong
+trang). Lỗi gắn với 1 form/popup cụ thể (vd sai mật khẩu trong popup) vẫn hiện tại chỗ.
+
+### Chấm trạng thái trên tab
 
 Tab (`TabBar.tsx`) chỉ hiện 2 biểu tượng: đám mây có mũi tên chạy lên (`CloudSyncIcon.tsx`) = đang đồng bộ, chấm than đỏ = lần gần nhất lỗi (tự thử
 lại ở điểm chốt kế tiếp/khi có mạng lại). Đã lên cloud, hoặc chỉ "có sửa chưa đồng bộ" (chờ điểm chốt, vd
@@ -370,11 +429,13 @@ Chạy thử Worker local không cần deploy: `npm run dev` trong `cloud/worker
 
 ## API Worker (`cloud/worker/src/index.ts`)
 
-Mọi request (trừ status/activate/reset-password admin/login) gửi `Authorization: Bearer <sessionToken>`.
+Mọi request (trừ status/activate/reset-password admin/login) gửi `Authorization: Bearer <sessionToken>`. Mọi
+request gửi `X-App-Version`; request không phải GET (trừ logout/heartbeat) từ app thấp hơn
+`LATEST_APP_VERSION` → **426** (xem "Ràng buộc version app").
 
 | Method + path | Auth | Việc |
 |---|---|---|
-| `GET /v1/status` | — | `{activated}` — app chọn màn Activate hay Sign in |
+| `GET /v1/status` | — | `{activated, latestVersion, downloadUrl}` — app chọn màn Activate hay Sign in, hoặc màn "This version is out of date" nếu thấp hơn `latestVersion` |
 | `POST /v1/admin/verify-access-code` | `{accessCode}` | Chỉ kiểm tra Access Code (bước 1 màn kích hoạt), không tạo gì. 401 sai mã, 409 đã kích hoạt |
 | `POST /v1/admin/activate` | `{accessCode, username, password}` | Tạo admin (chỉ khi chưa kích hoạt; 401 sai Access Code, 409 đã kích hoạt) |
 | `POST /v1/admin/reset-password` | `{accessCode, password}` | Đặt mật khẩu admin mới, trả `username`, nhả khoá phiên admin đang giữ |
@@ -420,6 +481,8 @@ tự xoá) nhưng không còn route nào đọc lại được qua app — dọn
 | `src/pages/Settings.tsx` | Bảng quản lý Accounts (chỉ admin) |
 | `src/components/Sidebar.tsx` | Nút Log out dưới cùng menu trái (popup xác nhận trong app) |
 | `src/components/SessionsModal.tsx` | Liệt kê + mở session của account đang login, trạng thái đồng bộ từng session, Refresh = `sync:all` |
-| `src/components/ReconnectPopup.tsx` | Popup mất kết nối — dùng ở `Layout.tsx`, `LandingBuilderWindow.tsx`, `DataEditorWindow.tsx` (KHÔNG ở Present) |
+| `src/components/ReconnectPopup.tsx` | Popup mất kết nối — chỉ dùng ở `LandingBuilderWindow.tsx`, `DataEditorWindow.tsx` (cửa sổ chính báo ở thanh trạng thái; KHÔNG ở Present) |
+| `src/components/StatusBar.tsx`, `src/context/StatusContext.tsx` | Thanh trạng thái chung dưới TabBar (mục "Thanh trạng thái") |
+| `electron/appVersion.ts` | Ràng buộc version app — so version, trạng thái "quá cũ", báo sang renderer |
 | `src/components/TabBar.tsx`, `src/lib/syncStatus.ts` | Chấm trạng thái đồng bộ trên tab |
 | `src/components/SessionConflictDialog.tsx` | Vẫn generic — chỉ kích hoạt khi có file trùng id bị copy tay vào thư mục dữ liệu |

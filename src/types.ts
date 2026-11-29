@@ -119,7 +119,16 @@ export interface LoginResult extends PublicSession {
 export type StartupStatus =
   | { status: "ok"; session: PublicSession }
   | { status: "logged-out"; activated: boolean }
-  | { status: "offline" };
+  | { status: "offline" }
+  // Ràng buộc version tuyệt đối (electron/appVersion.ts): app thấp hơn LATEST_APP_VERSION trên Worker →
+  // màn "This version is out of date" thay cho Login/Activate, không vào được app.
+  | ({ status: "outdated" } & OutdatedInfo);
+
+export interface OutdatedInfo {
+  currentVersion: string;
+  latestVersion: string;
+  downloadUrl: string;
+}
 
 // Trạng thái đồng bộ 1 session (chấm trên tab) — xem electron/cloudSync.ts.
 // synced = đã lên cloud · dirty = có sửa chưa đồng bộ · syncing = đang đồng bộ · error = lần gần nhất lỗi (mất mạng...)
@@ -334,6 +343,8 @@ declare global {
         // true = vừa mất kết nối tạm thời (renderer hiện popup "Reconnecting..."), false = đã lại —
         // KHÔNG phải đăng xuất, không đóng cửa sổ phụ nào (app chạy live tại sự kiện).
         onConnectivityChange: (cb: (offline: boolean) => void) => () => void;
+        // Worker báo app quá cũ GIỮA PHIÊN (426 khi đồng bộ) — hiện thanh cảnh báo, không đăng xuất.
+        onOutdated: (cb: (info: OutdatedInfo) => void) => () => void;
       };
       sync: {
         getStatuses: () => Promise<Record<string, SyncStatus>>;

@@ -43,6 +43,7 @@ import {
   uniquePath,
 } from "./db";
 import { dehydrateForPush, rehydrateAfterPull } from "./cloudAssets";
+import { APP_VERSION_HEADER, reportLatest } from "./appVersion";
 
 export interface AuthContext {
   workerUrl: string;
@@ -93,7 +94,11 @@ export async function call(
     res = await fetch(`${workerUrl}${pathname}`, {
       ...init,
       signal: controller.signal,
-      headers: { ...(init.headers as Record<string, string>), Authorization: `Bearer ${sessionToken}` },
+      headers: {
+        ...(init.headers as Record<string, string>),
+        Authorization: `Bearer ${sessionToken}`,
+        [APP_VERSION_HEADER]: app.getVersion(),
+      },
     });
   } catch (err) {
     if (cancelSignal?.aborted) throw new CloudError("Cancelled.");
@@ -108,7 +113,11 @@ export async function call(
     cancelSignal?.removeEventListener("abort", onCancel);
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    const body = (await res.json().catch(() => null)) as { error?: string; latestVersion?: string; downloadUrl?: string } | null;
+    // 426 = Worker vừa nâng LATEST_APP_VERSION trong lúc app đang chạy — mọi thao tác ghi bị từ chối từ giờ.
+    // Không đá ra giữa sự kiện: dữ liệu vẫn ghi local + giữ cờ "chưa đồng bộ", chỉ báo cửa sổ chính hiện
+    // thanh cảnh báo; cập nhật app rồi đăng nhập lại là tự đẩy tiếp.
+    if (res.status === 426) reportLatest(body?.latestVersion, body?.downloadUrl);
     throw new CloudError(body?.error ? `${body.error} (HTTP ${res.status})` : `Cloud server error (HTTP ${res.status})`, res.status);
   }
   return res;
