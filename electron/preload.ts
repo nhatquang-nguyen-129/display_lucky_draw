@@ -126,6 +126,12 @@ const api = {
       ipcRenderer.on("auth:connectivity", listener);
       return () => ipcRenderer.removeListener("auth:connectivity", listener);
     },
+    // App vừa bị Worker báo quá cũ GIỮA PHIÊN (426 khi đồng bộ) — cửa sổ chính hiện thanh cảnh báo.
+    onOutdated: (cb: (info: { currentVersion: string; latestVersion: string; downloadUrl: string }) => void) => {
+      const listener = (_e: unknown, info: { currentVersion: string; latestVersion: string; downloadUrl: string }) => cb(info);
+      ipcRenderer.on("app:outdated", listener);
+      return () => ipcRenderer.removeListener("app:outdated", listener);
+    },
   },
   sync: {
     // Đồng bộ theo điểm chốt — xem electron/cloudSync.ts.

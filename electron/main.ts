@@ -30,6 +30,7 @@ import { commitDraw, DrawCandidate, drawOne, pickWinner, recordPendingDraw, rese
 import { computeActiveCoreFields, resolveParticipantField } from "./participantFields";
 import * as cloudSync from "./cloudSync";
 import * as cloudAssets from "./cloudAssets";
+import * as appVersion from "./appVersion";
 import * as auth from "./auth";
 import { APP_NAME, IS_DEV, getWindowTitle } from "./config/appConfig";
 import { importVideo, purgeUnusedMedia, registerMediaProtocol, registerMediaScheme } from "./media";
@@ -101,6 +102,9 @@ function sendToOperatorWindows(channel: string, ...args: unknown[]) {
 // KHÁC mất mạng tạm thời, xem auth.ts's startHeartbeat) hoặc khi mất/được lại kết nối tạm thời — KHÔNG
 // đóng cửa sổ phụ nào (Present/Builder/Data Editor), app chạy live tại sự kiện.
 auth.onRevoked(() => mainWindow?.webContents.send("auth:revoked"));
+// App thấp hơn LATEST_APP_VERSION trên Worker (phát hiện giữa phiên qua lỗi 426) — cửa sổ chính hiện thanh
+// cảnh báo đỏ; lúc mở app thì đã chặn hẳn ở màn đầu (auth.getStartupStatus → "outdated").
+appVersion.onOutdated((info) => mainWindow?.webContents.send("app:outdated", info));
 auth.onConnectivityChange((offline) => sendToOperatorWindows("auth:connectivity", offline));
 cloudSync.onStatusChange((sessionId, status) => mainWindow?.webContents.send("sync:status", { sessionId, status }));
 cloudSync.onSessionsChanged(() => mainWindow?.webContents.send("sync:sessionsChanged"));
