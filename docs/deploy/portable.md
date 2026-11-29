@@ -1,6 +1,13 @@
 # Portable — 1 thư mục mang theo cả app lẫn dữ liệu
 
-> **Trạng thái**
+> **⛔ ĐÃ NGỪNG TỪ 2.2.0 (2026-11-29).** Chủ dự án chốt mỗi máy chỉ có đúng 1 app cài đặt — `npm run package`
+> không còn tạo `…-win.zip`/thư mục giải nén sẵn, `electron/db.ts` không còn đặt `data/` cạnh exe/`.app`
+> (luôn `<userData>/data/`), script `make-portable-zip.mjs` đã đổi thành `electron/finish-package.mjs`.
+> Định dạng phân phối hiện tại: [installer.md](./installer.md). File này giữ lại làm **tài liệu lịch sử**,
+> riêng mục [Ký số](#ký-số-code-signing) (macOS, AMFI, ký lại bằng Apple Development) vẫn áp dụng cho
+> `.app` trong `…-mac.zip` hiện tại.
+>
+> **Trạng thái (trước khi ngừng)**
 > - **Windows**: đã implement và test (`…-win.zip`).
 > - **macOS**: đã build + test trên Mac thật (MacBook Pro M-series, macOS 26.6.2, arm64, 2026-09-28).
 >   Chữ ký **ad-hoc** mặc định bị AMFI **CHẶN HẲN** lúc chạy (không chỉ cảnh báo Gatekeeper), xem
