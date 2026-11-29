@@ -1,33 +1,30 @@
 # Release — build, test, phát hành, xử lý lỗi
 
 Hướng dẫn triển khai từ source code ra file đưa cho người vận hành sự kiện (họ KHÔNG cần cài
-Node/Git/source code). Nối tiếp [`docs/local/`](../local/setup.md) (setup máy dev). Đặc tính kỹ thuật
-từng định dạng: [portable.md](./portable.md) (định dạng chính), [installer.md](./installer.md).
+Node/Git/source code). Nối tiếp [`docs/local/`](../local/setup.md) (setup máy dev). Đặc tính kỹ thuật bản
+cài đặt: [installer.md](./installer.md). Bản portable đã NGỪNG từ 2.2.0 ([portable.md](./portable.md) chỉ còn là
+tài liệu lịch sử).
 
-## 1. Chọn định dạng phân phối
+## 1. Định dạng phân phối — chỉ bản cài đặt (từ 2.2.0)
 
-| | [Portable](./portable.md) (mặc định) | [Installer](./installer.md) |
+Chủ dự án chốt (2026-11-29): **mỗi máy chỉ có ĐÚNG 1 app** — không còn bản portable (`…-win.zip`/thư mục
+giải nén sẵn chạy thẳng) vì nhiều bản portable rải rác trên 1 máy rất dễ lệch version. Cài bản mới = **cập
+nhật đè** lên bản cũ (NSIS nhận ra app đã cài qua `build.appId` — TUYỆT ĐỐI không đổi `appId`, đổi là máy
+đã cài bị coi như app khác và cài song song). Dữ liệu luôn ở thư mục hồ sơ người dùng (`%APPDATA%\lucky-draw-app\data\`
+/ `~/Library/Application Support/lucky-draw-app/data/`), ngoài thư mục cài, nên cập nhật/gỡ không đụng tới;
+dữ liệu cũng đã có trên cloud.
+
+| | File phát hành | Cập nhật |
 |---|---|---|
-| Windows | `…-win.zip`: giải nén ra thư mục `Lucky Draw Studio\` | `…-Setup.exe` |
-| macOS | `…-mac.zip`: giải nén ra thư mục `Lucky Draw Studio/` | Kéo `.app` từ bản portable vào Applications |
-| Dữ liệu | `data/` trong thư mục app, đi theo app | Thư mục hồ sơ người dùng, gắn với máy |
-| Phù hợp | Máy mượn tại venue, cầm USB đi | Máy cố định dùng lâu dài |
-
-`npm run package` luôn ra đủ mọi file của hệ điều hành đang chạy. Trên Windows, `release\` luôn có đủ
-**3 lựa chọn** (quy ước cố định, đừng bỏ):
-
-| Trong `release\` | Dùng khi |
-|---|---|
-| `Lucky Draw Studio-<version>-Setup.exe` | Cài lên máy cố định ([installer.md](./installer.md)) |
-| `Lucky Draw Studio-<version>-win.zip` | Gửi qua mạng/chat cho người khác |
-| `Lucky Draw Studio-<version>-win\` | Bản portable **đã giải nén sẵn** (giống hệt nội dung zip, có sẵn `data\` rỗng) — copy thẳng ra USB/máy venue hoặc chạy thử luôn, không cần unzip |
+| Windows | `Lucky Draw Studio-<version>-Setup.exe` | Chạy Setup bản mới → cài đè, giữ shortcut + dữ liệu; app đang mở thì Setup nhắc đóng |
+| macOS | `Lucky Draw Studio-<version>-mac.zip` (chỉ chứa `Lucky Draw Studio.app`) | Kéo `.app` bản mới vào Applications → **Replace** |
 
 ## 2. Chuẩn bị máy build
 
 **Build TRÊN ĐÚNG hệ điều hành đích**: bản Windows build trên Windows, bản Mac build trên Mac. Lý do:
 `better-sqlite3` là native module, biên dịch ra binary khớp đúng hệ điều hành + kiến trúc CPU của máy
-build; cross-build dễ ra bản "tưởng xong" mà máy khác không mở được. Script nén cũng dùng công cụ có
-sẵn của từng hệ điều hành (`tar.exe` / `codesign` + `ditto`).
+build; cross-build dễ ra bản "tưởng xong" mà máy khác không mở được. Bước cuối trên Mac dùng công cụ có
+sẵn (`codesign` + `ditto`).
 
 | | Windows | macOS |
 |---|---|---|
@@ -83,21 +80,18 @@ npm version minor --no-git-tag-version   # 1.0.0 -> 1.1.0 (thay đổi tính nă
 
 Sửa cả `package.json` lẫn `package-lock.json`, không tự commit/tag (làm ở bước 5).
 
-**Bước 3 — tắt mọi thứ đang giữ file trong `release\`**: app đang chạy từ `release\win-unpacked\` /
-`release\Lucky Draw Studio-<version>-win\` / `release\_test\`, cửa sổ Explorer đang mở thư mục đó. Không tắt thì bước 4 lỗi `EPERM`/`EBUSY`.
+**Bước 3 — tắt mọi thứ đang giữ file trong `release\`**: app đang chạy từ `release\win-unpacked\`, cửa sổ
+Explorer đang mở thư mục đó. Không tắt thì bước 4 lỗi `EPERM`/`EBUSY`.
 
-> **⚠ Dữ liệu thật trong `release\`.** Thư mục giải nén sẵn `release\Lucky Draw Studio-<version>-win\`
-> dùng chạy sự kiện được ngay, nên rất dễ có session THẬT trong `data\` của nó. Bước 4 xoá cả
-> `release\` — kiểm tra và chuyển dữ liệu ra ngoài TRƯỚC:
+> **⚠ `release\` của các bản 2.1.0 trở về trước** có thư mục portable giải nén sẵn
+> (`release\Lucky Draw Studio-<version>-win\`) — có thể còn session THẬT trong `data\` của nó. Lần đầu build
+> lại trên máy còn thư mục đó, kiểm tra và chép `data\` ra ngoài TRƯỚC khi xoá `release\`:
 >
 > ```powershell
 > Get-ChildItem release -Recurse -Force | Where-Object { $_.FullName -match '\\data\\' }
 > ```
 >
-> Có file nào → copy nguyên thư mục `data\` đó ra ngoài `release\` (vd `Documents\lucky-draw-backup-<ngày>\`),
-> build xong thì chép lại vào `data\` của thư mục giải nén sẵn mới. Nếu app vẫn đang mở từ thư mục đó,
-> `Remove-Item` chỉ xoá được các file không bị khoá — file `.db` còn lại nhưng `.trash\`/`.backup\` và
-> file chương trình mất hết (đã xảy ra 2026-10-05).
+> Từ 2.2.0 `release\` không còn chứa dữ liệu nào (app luôn lưu ở `%APPDATA%`).
 
 **Bước 4 — xoá bản cũ và build.**
 
@@ -106,12 +100,11 @@ Remove-Item -Recurse -Force release -ErrorAction SilentlyContinue
 npm run package
 ```
 
-Mất 1–3 phút (lần đầu lâu hơn: tải Electron vào cache). Thành công khi 3 dòng cuối là:
+Mất 1–3 phút (lần đầu lâu hơn: tải Electron vào cache). Thành công khi 2 dòng cuối là:
 
 ```
-make-portable-zip: …\release\Lucky Draw Studio-<version>-win.zip
-make-portable-zip: …\release\Lucky Draw Studio-<version>-win
-make-portable-zip: …\release\README.txt
+finish-package: …\release\Lucky Draw Studio-<version>-Setup.exe
+finish-package: …\release\README.txt
 ```
 
 Các dòng sau là **bình thường**: `Some chunks are larger than 500 kB`, `description is missed`,
@@ -123,17 +116,15 @@ Kiểm tra output:
 Get-ChildItem release | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}
 ```
 
-Chạy thử bản portable giống hệt người nhận — thư mục giải nén sẵn được giải nén TỪ chính file zip nên
-nội dung giống hệt, chạy thẳng được — rồi làm [checklist mục 7](#7-test-trước-khi-phát):
+Chạy thử nhanh không cần cài (KHÔNG dùng để phát — chỉ để kiểm tra app mở được), rồi làm
+[checklist mục 7](#7-test-trước-khi-phát) bằng cách cài thật `…-Setup.exe`:
 
 ```powershell
-$v = (Get-Content package.json -Raw | ConvertFrom-Json).version
-& "release\Lucky Draw Studio-$v-win\Lucky Draw Studio.exe"
+& "release\win-unpacked\Lucky Draw Studio.exe"
 ```
 
-Dữ liệu thử nằm ở `release\Lucky Draw Studio-<version>-win\data\`, mất ở lần build sau. Tắt app khi thử
-xong. **Nếu định copy thư mục này ra USB đem đi**, xoá các file BÊN TRONG `data\` thử nghiệm trước (giữ
-lại thư mục `data\` rỗng), hoặc build lại, để dữ liệu test không lọt sang máy venue.
+Lưu ý: `win-unpacked` cũng ghi dữ liệu vào `%APPDATA%\lucky-draw-app\data\` — chung với bản đã cài trên máy
+build (app chỉ cho chạy 1 bản tại 1 thời điểm).
 
 **Bước 5 — (tuỳ chọn, khi đã tăng version) commit + tag**, để sau này biết bản người dùng đang cầm build
 từ code nào:
@@ -152,7 +143,8 @@ App bị khoá version tuyệt đối (xem [cloud-sync.md → Ràng buộc versi
 bản nào thấp hơn `LATEST_APP_VERSION` trên Worker prod đều không mở/đăng nhập được. Làm ĐÚNG thứ tự:
 
 1. Tạo GitHub Release cho tag `v<version>` (github.com → repo → Releases → Draft a new release), đính kèm
-   `…-Setup.exe`, `…-win.zip` (+ `…-mac.zip` nếu có) và `README.txt`. Repo phải public, không thì
+   `…-Setup.exe` (+ `…-mac.zip` nếu có) và `README.txt` — KHÔNG đính kèm `.blockmap`, `latest.yml`,
+   `builder-debug.yml`, `win-unpacked`. Chọn **Set as the latest release**. Repo phải public, không thì
    người dùng bấm Download ra trang 404.
 2. Kiểm tra link `https://github.com/nhatquang-nguyen-129/display_lucky_draw/releases/latest` mở ra đúng
    bản vừa phát, tải được file.
@@ -233,10 +225,9 @@ Chạy dev trên Mac (không cần để build): thêm `npx electron-rebuild` sa
    `"type": "module"`, thiếu file này thì `main.js` (output CommonJS) bị hiểu là ESM và app crash khi mở.
 2. `electron-builder`: đóng gói `dist/` + `dist-electron/` + dependencies production (tự rebuild
    `better-sqlite3` đúng bản Electron) vào `release/`. Cấu hình ở `package.json` → `build`; giải thích
-   `mac`/portable ở [portable.md](./portable.md#2-thực-thi-kỹ-thuật), `nsis` ở
-   [installer.md](./installer.md#cấu-hình-nsis-packagejson--buildnsis).
-3. `node electron/make-portable-zip.mjs`: nén bản portable có thư mục mẹ (macOS: ký ad-hoc trước) +
-   copy `README.txt`. Chi tiết: [portable.md](./portable.md#đóng-gói--electronmake-portable-zipmjs).
+   `nsis` ở [installer.md](./installer.md#cấu-hình-nsis-packagejson--buildnsis).
+3. `node electron/finish-package.mjs`: Windows kiểm tra có `…-Setup.exe`; macOS ký ad-hoc `.app` rồi nén
+   thành `…-mac.zip` (chỉ chứa `.app`); cả 2 xuất `README.txt`.
 
 ## 6. Output trong `release/`
 
@@ -244,10 +235,10 @@ Tên file theo `productName`/`version` trong `package.json`. `release/` không c
 
 | File | Windows | macOS | Ý nghĩa |
 |---|---|---|---|
-| `Lucky Draw Studio-<version>-win.zip` / `-mac.zip` | ✓ (~120 MB, x64) | ✓ (universal) | **Bản portable** — đem đi phát |
-| `Lucky Draw Studio-<version>-Setup.exe` | ✓ (~85 MB) | — | **Installer** — đem đi phát |
+| `Lucky Draw Studio-<version>-Setup.exe` | ✓ (~85 MB) | — | **Bản cài đặt Windows** — đem đi phát |
+| `Lucky Draw Studio-<version>-mac.zip` | — | ✓ (universal) | **Bản macOS** (`.app` để kéo vào Applications) — đem đi phát |
 | `README.txt` | ✓ | ✓ | Hướng dẫn nhanh cho người nhận — đem đi phát. Nguồn: `assets/distribution/README.txt` (`{{version}}` tự điền); sửa ở nguồn, không sửa trong `release/` |
-| `win-unpacked/` / `mac-universal/Lucky Draw Studio.app` | ✓ | ✓ | App chưa nén, test nhanh được, bị ghi đè ở lần build sau |
+| `win-unpacked/` / `mac-universal/Lucky Draw Studio.app` | ✓ | ✓ | App chưa nén, chỉ để test nhanh — KHÔNG phát, bị ghi đè ở lần build sau |
 | `builder-debug.yml`, `builder-effective-config.yaml`, `latest.yml`, `*.blockmap`, `.icon-ico/` | ✓ | một phần | File phụ của electron-builder, bỏ qua |
 
 ## 7. Test trước khi phát
@@ -264,48 +255,33 @@ LUÔN test trên 1 máy KHÔNG có Node/VS Code/source code (hoặc ít nhất 1
 - [ ] Mở app lần 2 khi đang chạy: chỉ đưa cửa sổ cũ lên trước.
 - [ ] Đóng cửa sổ cuối cùng: app thoát hẳn (cả trên Mac — không còn chấm dưới icon Dock).
 
-**Portable — Windows**
+**macOS** (kết quả lần test đầu: 2026-09-28, MacBook Pro M-series, macOS 26.6.2, arm64 — khi đó còn là bản
+portable)
 
-- [ ] Giải nén `…-win.zip` ra đúng 1 thư mục `Lucky Draw Studio\`; tạo session → có `data\<tên>__<mã>.db` cạnh exe.
-- [ ] Copy nguyên thư mục sang chỗ khác → mở thấy đủ dữ liệu.
-- [ ] Mở exe ngay trong zip (chưa giải nén) → báo lỗi "temporary folder" rồi thoát.
-
-**Portable — macOS** (kết quả lần test đầu: 2026-09-28, MacBook Pro M-series, macOS 26.6.2, arm64)
-
-- [x] Giải nén `…-mac.zip` ra đúng 1 thư mục `Lucky Draw Studio/`. **Đạt.**
 - [x] `npm run package` xong không lỗi, `codesign --verify --deep --strict` báo "valid on disk". **Đạt** —
       nhưng chữ ký ad-hoc KHÔNG đủ để AMFI cho chạy.
 - [x] Mở app sau khi ký lại bằng chứng chỉ Apple Development → khởi động và **chạy ổn định** (`ps`: đủ 4
       tiến trình main/renderer/GPU/network sau ≥ 8 giây, không lỗi AMFI trong unified log). Với chữ ký
       ad-hoc mặc định: **KHÔNG ĐẠT** — tự thoát trong 1-2s (AMFI Code -423).
-- [ ] Tạo session → có `data/<tên>__<mã>.db` cạnh `.app`; import, dựng landing, quay thử, Present
-      Mode/Builder — **chưa test qua UI**.
-- [ ] Thoát app → `data/` chỉ có file `.db` (không có `-wal`/`-journal`) — chưa test.
-- [ ] Double-click app lần 2 khi đang mở → chỉ đưa cửa sổ cũ lên trước — chưa test.
-- [ ] Copy nguyên thư mục sang USB exFAT → mở thấy đủ dữ liệu — chưa test.
-- [ ] Copy 1 file session từ bản Windows vào `data/` → mở thấy đúng session đó — chưa test.
-- [ ] Copy thêm 1 bản khác của cùng session (vd `… - Copy.db`) → hiện hộp thoại chọn bản — chưa test.
-
-Đã loại trừ khi điều tra lỗi AMFI (không phải nguyên nhân): vị trí thư mục (`/tmp` bị chặn đúng thiết kế
-"chạy từ thư mục tạm"; `~/Desktop` và thư mục thường trong `~/` vẫn lỗi), quyền ghi, single-instance lock
-(không có `SingletonLock`), asar/entry point (`dist-electron/main.js` trong `app.asar` đúng bản build).
+- [ ] Giải nén `…-mac.zip` ra đúng 1 `Lucky Draw Studio.app`, kéo vào Applications, mở được — chưa test.
+- [ ] Kéo `.app` bản mới đè bản cũ (Replace) → dữ liệu còn, đăng nhập lại thấy đủ session — chưa test.
 
 **Installer**
 
 - [ ] **Windows**: cài "Only for me" không cần Admin; mở từ Start Menu và shortcut Desktop; dữ liệu ghi
       vào `%APPDATA%\lucky-draw-app\data\`; KHÔNG có `data\` trong thư mục cài.
-- [ ] **Windows**: cài đè bản mới → dữ liệu còn; gỡ cài đặt → app mất khỏi Start Menu, dữ liệu vẫn còn.
+- [ ] **Windows**: chạy Setup bản mới khi đã có bản cũ → cài đè đúng thư mục cũ (không thành 2 app trong
+      Apps & features), shortcut giữ nguyên, dữ liệu còn; đang mở app thì Setup nhắc đóng.
+- [ ] **Windows**: gỡ cài đặt → app mất khỏi Start Menu, dữ liệu vẫn còn.
 - [ ] **macOS**: kéo `.app` vào `/Applications` rồi mở → dùng
       `~/Library/Application Support/lucky-draw-app/data/`, KHÔNG tạo `data/` trong Applications.
 
 ## 8. Phát cho người dùng
 
-- **Portable** (khuyến nghị): copy sẵn NGUYÊN thư mục đã giải nén (kèm file session đã chuẩn bị trong
-  `data/`) vào USB, hoặc gửi zip + `README.txt` kèm lời dặn "giải nén rồi mở app bên trong, luôn copy
-  cả thư mục". Máy đã có app chỉ cần thêm 1 session: gửi đúng 1 file session, người nhận bấm nút
-  **Open** ở thanh tab rồi chọn file đó (tự copy vào `data/`) — không cần tự tay đặt vào đúng thư mục.
-- **Installer**: Windows gửi `…-Setup.exe` + `README.txt`; Mac gửi bản portable kèm hướng dẫn kéo `.app`
-  vào Applications.
+- **Windows**: gửi link GitHub Releases (`…/releases/latest`) hoặc `…-Setup.exe` + `README.txt`. Máy đã có
+  app: chạy Setup bản mới là cập nhật. Máy đang dùng bản portable cũ: mở bản cũ đợi đồng bộ xong, xoá thư mục
+  portable, cài Setup rồi đăng nhập — dữ liệu tự tải về từ cloud.
+- **macOS**: gửi `…-mac.zip` + `README.txt`, dặn kéo `.app` vào Applications (bản mới: Replace).
 - **Cảnh báo lần đầu mở trên máy lạ** (app chưa ký số chính thức) là BÌNH THƯỜNG: Windows SmartScreen
   → **More info → Run anyway**; Mac Gatekeeper → **Open Anyway** trong Privacy & Security. Phần mềm
   diệt virus có thể báo nhầm vì cùng lý do.
@@ -321,7 +297,7 @@ LUÔN test trên 1 máy KHÔNG có Node/VS Code/source code (hoặc ít nhất 1
 | `NODE_MODULE_VERSION mismatch` khi mở app đã đóng gói | Đóng gói 1 máy, test bằng `node_modules` máy khác | Luôn `npm run package` và test trên cùng 1 máy |
 | Lỗi tải `electron`/`winCodeSign` prebuilt binary | Mạng chặn/timeout lúc tải cache lần đầu | Thử lại (tải dở vẫn tiếp tục được), kiểm tra proxy/firewall |
 | `EPERM`/`EBUSY` / "being used by another process" khi xoá `release/` hoặc lúc nén | App đang chạy từ `release/`, hoặc Explorer/Finder đang mở thư mục đó | Tắt app, đóng cửa sổ, chạy lại |
-| `make-portable-zip: … đang tồn tại` | Sót `release/Lucky Draw Studio` do lần nén trước bị ngắt | Xoá thư mục đó (hoặc cả `release/`) rồi build lại |
+| `finish-package: không thấy …-Setup.exe` | electron-builder lỗi ở bước NSIS (xem log phía trên) | Sửa lỗi NSIS rồi build lại |
 
 ### Lỗi khi build — Windows
 
@@ -330,7 +306,6 @@ LUÔN test trên 1 máy KHÔNG có Node/VS Code/source code (hoặc ít nhất 1
 | Giải nén `winCodeSign`: `Cannot create symbolic link : A required privilege is not held by the client` | User Windows không có quyền tạo symlink (file nén có 2 symlink `.dylib` của macOS) | Bật **Developer Mode** (Settings → System → For developers) rồi build lại; hoặc giải nén tay 1 lần: `node_modules\7zip-bin\win\x64\7za.exe x <file>.7z -o%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0` (báo lỗi 2 symlink là bình thường), rồi xoá các thư mục/file số tạm (`123456789`, `123456789.7z`) trong cùng thư mục cache |
 | Exe vừa build (hoặc `electron:dev`) mở từ terminal VS Code crash ngay / `Cannot read properties of undefined (reading 'getPath')` | VS Code đặt `ELECTRON_RUN_AS_NODE=1` | `Remove-Item Env:ELECTRON_RUN_AS_NODE`, hoặc dùng terminal ngoài VS Code / double-click exe |
 | Icon app là icon mặc định của Electron | PNG convert sang `.ico` thất bại | Dùng file `.ico` riêng ([mục 2](#2-chuẩn-bị-máy-build)) |
-| `make-portable-zip` lỗi gọi `tar.exe` | Windows cũ hơn Windows 10 (1803) | Build trên Windows 10/11 |
 
 ### Lỗi khi build — macOS
 
@@ -338,7 +313,7 @@ LUÔN test trên 1 máy KHÔNG có Node/VS Code/source code (hoặc ít nhất 1
 |---|---|---|
 | `npm ci` lỗi build `better-sqlite3` | Thiếu Xcode Command Line Tools, hoặc sai major Node | `xcode-select --install`, dùng Node 20 |
 | Lỗi ở bước gộp universal (`@electron/universal`, `lipo`) | Native module không gộp được 2 kiến trúc | Đổi `build.mac.target[0].arch` thành `["arm64"]` (chỉ chạy Mac chip M), build lại, ghi lỗi vào [portable.md → Việc còn lại](./portable.md#6-việc-còn-lại) |
-| `codesign` báo lỗi trong `make-portable-zip` | Thiếu Xcode Command Line Tools | `xcode-select --install` |
+| `codesign` báo lỗi trong `finish-package` | Thiếu Xcode Command Line Tools | `xcode-select --install` |
 | electron-builder đòi certificate/ký bằng identity lạ | Keychain có chứng chỉ Developer, hoặc `build.mac.identity` bị đổi khỏi `null` | Giữ `identity: null` (script tự ký ad-hoc, ký lại bằng Apple Development làm tay sau build) |
 | Tạo xong chứng chỉ "Apple Development" trong Xcode nhưng `security find-identity -v -p codesigning` báo "0 valid identities found" | Thiếu/hết hạn chứng chỉ trung gian WWDR đúng thế hệ (cần G3, máy chỉ có G2 hết hạn 07/02/2023) — `security verify-cert` báo `CSSMERR_TP_NOT_TRUSTED` | Tải WWDR G3 (hoặc thế hệ lỗi báo) từ `https://www.apple.com/certificateauthority/`, double-click để cài — xem [portable.md → Ký số](./portable.md#cách-chạy-được-miễn-phí--ký-bằng-chứng-chỉ-apple-development-từng-máy) |
 | `codesign --force --deep --sign "<identity thật>"` báo `errSecInternalComponent` tại `Squirrel.framework` | `--deep` xử lý sai thứ tự với symlink `Versions/Current -> A` của Squirrel.framework, dừng giữa chừng | Ký thủ công từng file từ trong ra ngoài, không `--deep` ở bước cuối — script mẫu ở portable.md → Ký số |
@@ -348,8 +323,8 @@ LUÔN test trên 1 máy KHÔNG có Node/VS Code/source code (hoặc ít nhất 1
 
 | Triệu chứng | Nguyên nhân | Cách xử lý |
 |---|---|---|
-| "The app is running from a temporary folder" | Mở exe ngay trong zip chưa giải nén | Chuột phải zip → **Extract All**, chạy exe trong thư mục đã giải nén |
-| "Cannot write to the data folder" | Ổ chỉ-đọc, USB khoá write-protect, thư mục không có quyền ghi | Chuyển nguyên thư mục sang chỗ ghi được (Desktop, Documents, USB không khoá) |
+| "Cannot write to the data folder" | Ổ hệ thống đầy, hồ sơ người dùng Windows lỗi quyền | Giải phóng dung lượng ổ C:, mở lại app |
+| Máy có 2 app Lucky Draw Studio trong Apps & features | Bản cài từ build có `appId` khác (không bao giờ đổi `build.appId`), hoặc còn thư mục portable cũ | Gỡ bản thừa trong Settings → Apps / xoá thư mục portable; dữ liệu nằm trong `%APPDATA%` + cloud, không mất |
 | App mở ra thiếu tab / TRỐNG dù đã chuẩn bị dữ liệu | File session không nằm đúng thư mục `data` app đang đọc | Bấm **Open** (góc phải thanh tab, mặc định mở ngay thư mục `data` app đang đọc) để xem có đúng file không, hoặc chọn thẳng file session từ đó |
 | Hộp thoại "Different copies of the same session" | ≥ 2 file của cùng 1 session (copy qua lại, mỗi bên sửa riêng) | Chọn bản muốn giữ (gợi ý bản mới nhất), bản còn lại vào `data\.trash\` |
 | SmartScreen chặn hẳn, không có "Run anyway" | Policy công ty chặn app chưa ký số | Cần chứng chỉ code signing, ngoài phạm vi hiện tại |
