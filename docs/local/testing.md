@@ -8,8 +8,7 @@ Nút **Data folder** ở góc phải thanh tab mở thẳng thư mục đang dù
 
 | Cách chạy | Windows | macOS | Linux |
 |---|---|---|---|
-| Dev (`npm run electron:dev`), bản cài đặt | `%APPDATA%/lucky-draw-app/data/` | `~/Library/Application Support/lucky-draw-app/data/` | `~/.config/lucky-draw-app/data/` |
-| Bản portable (giải nén từ zip) | `data/` cạnh exe | `data/` cạnh `.app` | — |
+| Dev (`npm run electron:dev`), bản cài đặt (mọi bản — từ 2.2.0 không còn bản portable) | `%APPDATA%/lucky-draw-app/data/` | `~/Library/Application Support/lucky-draw-app/data/` | `~/.config/lucky-draw-app/data/` |
 
 Thư mục tên `lucky-draw-app` (theo `name` trong `package.json`), không phải "Lucky Draw Studio" — lý do ở
 [`docs/deploy/installer.md`](../deploy/installer.md).
@@ -18,7 +17,7 @@ Thư mục tên `lucky-draw-app` (theo `name` trong `package.json`), không ph�
 - Máy dev có `lucky-draw.db` kiểu cũ (1 file mọi session, ở `%APPDATA%/lucky-draw-app/`): lần chạy đầu
   sau khi cập nhật, app tự tách thành từng file trong `data/` và giữ file gốc làm
   `lucky-draw.db.migrated-<thời điểm>.bak`.
-- Test tính năng mang session sang máy khác: copy 1 file từ `data/` sang `data/` của 1 bản portable.
+- Test mang session sang máy khác: đăng nhập cùng account trên máy kia — session tự tải về từ cloud.
 
 ## Reset dữ liệu để test lại từ đầu
 
