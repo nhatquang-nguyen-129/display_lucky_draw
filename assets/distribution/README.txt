@@ -1,58 +1,47 @@
 LUCKY DRAW STUDIO {{version}}
 ===============================================
 
-App quay số trúng thưởng chạy hoàn toàn Offline không cần Internet.
+App quay số trúng thưởng, đăng nhập bằng tài khoản và tự động đồng bộ dữ liệu lên cloud.
+Cần có Internet khi mở App và đăng nhập.
 
 --------------------------
 
-Lucky Draw Studio-{{version}}-win.zip     BẢN PORTABLE không cần cài đặt và khuyên dùng
-Lucky Draw Studio-{{version}}-Setup.exe   BẢN CÀI ĐẶT dùng cho máy cố định dùng lâu dài
-Lucky Draw Studio-{{version}}-mac.zip     Bản portable cho macOS
+Lucky Draw Studio-{{version}}-Setup.exe   BẢN CÀI ĐẶT cho Windows
+Lucky Draw Studio-{{version}}-mac.zip     Bản cho macOS (kéo vào Applications)
 
-Các File/Folder còn lại (win-unpacked, mac-universal, latest.yml, *.blockmap,
-builder-debug.yml, .icon-ico) là File phụ của quá trình Build Electron từ Chromium 
-và không ảnh hưởng đến thực thi.
+Mỗi máy chỉ cài ĐÚNG 1 App. Từ bản 2.2.0 không còn bản Portable (.zip giải nén chạy thẳng).
 
 
-1. BẢN PORTABLE CHO WINDOWS (File .zip)
----------------------------------------------------------------------
-
-- Chuột phải File .zip chọn Extract All để giải nén và KHÔNG mở App ngay bên trong file zip.
-- Mở thư mục "Lucky Draw Studio" vừa giải nén rồi chạy "Lucky Draw Studio.exe".
-- Dữ liệu nằm trong thư mục "data" trong đó mỗi Session Tab là 1 File .db.
-- NẾU mang sang máy khác, Copy NGUYÊN thư mục "Lucky Draw Studio" kèm thư mục "data".
-- NẾU chỉ cần chuyển 1 Session, Copy ĐÚNG 1 File .db của Session đó vào thư mục "data"
-  của máy kia.
-- NẾU chạy trực tiếp trên External Drive và dùng cho cả Windows lẫn MacOS thì sử dụng định 
-  dạng thiết bị là exFAT và tắt App trước khi rút thiết bị.
-
-
-2. BẢN CÀI ĐẶT CHO WINDOWS (Setup.exe)
+1. CÀI ĐẶT / CẬP NHẬT TRÊN WINDOWS (Setup.exe)
 --------------------------------------------
 
 - Chạy File Setup.exe, chọn "Only for me" không cần quyền Admin rồi chọn Install.
 - Mở App từ Start Menu hoặc Shortcut ngoài Desktop.
-- Dữ liệu lưu ở "%APPDATA%\lucky-draw-app\data\"
-- Gỡ cài đặt qua Settings/Apps trong đó dữ liệu VẪN CÒN và không bị xoá.
+- CẬP NHẬT bản mới: chỉ cần tải Setup.exe bản mới và chạy, App tự cài đè lên bản cũ (không cài
+  thêm App thứ 2). Nếu App đang mở, Setup sẽ nhắc đóng App trước.
+- Dữ liệu lưu ở "%APPDATA%\lucky-draw-app\data\" và đã có trên cloud, cập nhật hay gỡ cài đặt
+  đều KHÔNG xoá dữ liệu.
+- Đang dùng bản Portable cũ (thư mục "Lucky Draw Studio" giải nén từ .zip): mở bản cũ, đợi đồng
+  bộ xong rồi tắt App, xoá thư mục đó, sau đó cài Setup.exe và đăng nhập lại. Dữ liệu tự tải về
+  từ cloud.
 
 
-3. BẢN DÀNH CHO MACOS (File -mac.zip)
+2. CÀI ĐẶT / CẬP NHẬT TRÊN MACOS (File -mac.zip)
 ------------------------
 
-- Giải nén và mở "Lucky Draw Studio.app" trong thư mục "Lucky Draw Studio".
-- Lần đầu nếu MacOS chặn App thì mở "System Settings", chọn "Privacy & Security" rồi chọn 
+- Giải nén rồi KÉO "Lucky Draw Studio.app" vào thư mục Applications và mở App từ đó.
+- CẬP NHẬT bản mới: kéo .app bản mới vào Applications, chọn "Replace" để thay bản cũ.
+- Lần đầu nếu MacOS chặn App thì mở "System Settings", chọn "Privacy & Security" rồi chọn
   "Open Anyway".
-- Nếu App báo "protected temporary copy" thì mở Terminal, gõ "xattr -dr com.apple.quarantine"
-  có dấu cách ở cuối rồi kéo thư mục "Lucky Draw Studio" vào Terminal sau đó nhấn Enter.
 
 
 LƯU Ý CHUNG
 -----------
 
+- App luôn phải là bản mới nhất. Bản cũ sẽ hiện "This version is out of date" và không đăng
+  nhập được, hãy tải bản mới nhất tại:
+  https://github.com/nhatquang-nguyen-129/display_lucky_draw/releases/latest
 - Lần đầu mở trên thiết bị mới, Windows có thể hiện "Windows protected your PC", điều này
-  có nghĩa là Windows đang chặn các App thiếu chữ ký số "Code Signing Certificate" từ nhà 
+  có nghĩa là Windows đang chặn các App thiếu chữ ký số "Code Signing Certificate" từ nhà
   phát triển chưa đăng ký "Unknown Publisher", bấm "More info" rồi chọn "Run anyway".
-- Nếu App hiển thị Popup báo đang có 2 Versions của cùng 1 Session thì chọn bản muốn giữ
-  trong đó App sẽ tự động gợi ý Version mới nhất, bản còn lại được chuyển vào data\.trash và
-  có thể khôi phục lại sau này.
-- Nếu xoá 1 Session Tab, App sẽ chỉ chuyển File .db vào data\.trash và có thể lấy lại được.
+- Nếu xoá 1 Session Tab, App chỉ chuyển Session vào Trash và có thể khôi phục lại được.
