@@ -20,7 +20,11 @@ import { StartupStatus } from "@/types";
 // phòng xa, xem present:open/landingBuilder:open/dataEditor:open trong electron/main.ts).
 // App bắt buộc có mạng: mở app lúc không tới được server → màn "No internet connection" (Retry), không
 // vào được app. Phiên đã lưu vẫn giữ — có mạng lại bấm Retry là vào luôn (xem auth.ts getStartupStatus).
+// Ràng buộc version TUYỆT ĐỐI (electron/appVersion.ts): app thấp hơn LATEST_APP_VERSION trên Worker →
+// màn "This version is out of date" thay cho mọi màn khác (trước cả Login/Activate), không có lối vào app.
 function RequireAuth({ children }: { children: ReactNode }) {
+  // Quá cũ GIỮA PHIÊN (Worker vừa nâng version, đồng bộ nhận 426) KHÔNG đá ra giữa sự kiện — chỉ hiện cảnh
+  // báo ở StatusBar (components/StatusBar.tsx); cập nhật app rồi đăng nhập lại là tự đẩy tiếp.
   // logged-out kèm activated: false = chưa có admin trên Worker → màn kích hoạt bằng Access Code.
   const [gate, setGate] = useState<StartupStatus | "loading">("loading");
   const [retrying, setRetrying] = useState(false);
@@ -51,6 +55,22 @@ function RequireAuth({ children }: { children: ReactNode }) {
           <p className="mt-1.5 text-xs text-base-400">Lucky Draw Studio needs an internet connection to start. Check the connection and try again.</p>
           <Button onClick={retry} disabled={retrying} className="mt-6 w-full">
             Retry
+          </Button>
+          <BusyIndicator busy={retrying} />
+        </div>
+      </AuthShell>
+    );
+  }
+  if (gate.status === "outdated") {
+    return (
+      <AuthShell>
+        <div className="text-center">
+          <h1 className="font-display text-xl font-semibold text-base-100">This version is out of date</h1>
+          <Button onClick={() => void window.api.shell.openExternal(gate.downloadUrl)} className="mt-6 w-full">
+            Download latest version
+          </Button>
+          <Button variant="secondary" onClick={retry} disabled={retrying} className="mt-2 w-full">
+            Check again
           </Button>
           <BusyIndicator busy={retrying} />
         </div>
