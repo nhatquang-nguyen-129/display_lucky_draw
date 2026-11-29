@@ -1,13 +1,12 @@
-// Nén bản thư mục (portable) thành "<productName>-<version>-<win|mac>.zip" có SẴN 1 thư mục mẹ
-// "Lucky Draw Studio" bên trong — giải nén ra đúng 1 thư mục thay vì bung file lẻ ra chỗ đang đứng.
-// Chạy sau electron-builder trong "npm run package", trên đúng hệ điều hành đang build:
-//   - Windows: nén release/win-unpacked bằng tar.exe (bsdtar) có sẵn trong Windows 10/11, rồi giải nén
-//              sẵn zip đó ra release/<productName>-<version>-win/ (bản portable dùng ngay không cần unzip).
-//   - macOS:   ký ad-hoc "Lucky Draw Studio.app" (codesign) rồi nén release/mac-universal bằng ditto
-//              (giữ đúng symlink/metadata của .app bundle — zip thường làm hỏng bundle).
-// Không thêm dependency. Zip luôn có thư mục data\ RỖNG — dữ liệu lúc chạy thử bản build không được lọt
-// vào bản phân phối. Xem docs/deploy/portable.md.
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+// Bước cuối của "npm run package", chạy sau electron-builder trên đúng hệ điều hành đang build:
+//   - Windows: CHỈ phát hành bản cài đặt (…-Setup.exe, electron-builder tự tạo) — từ 2.2.0 KHÔNG còn bản
+//              portable (zip/thư mục giải nén sẵn): mỗi máy chỉ có đúng 1 app, cài Setup bản mới = cập nhật
+//              đè lên bản cũ. Script chỉ xuất README.txt đi kèm.
+//   - macOS:   ký ad-hoc "Lucky Draw Studio.app" (codesign) rồi nén thành "<productName>-<version>-mac.zip"
+//              bằng ditto (giữ đúng symlink/metadata của .app bundle — zip thường làm hỏng bundle). Người
+//              nhận giải nén rồi KÉO .app VÀO Applications (kéo đè bản cũ = cập nhật).
+// Không thêm dependency. Xem docs/deploy/release.md, docs/deploy/installer.md.
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -18,7 +17,7 @@ const productName = pkg.build.productName;
 const releaseDir = join(root, pkg.build.directories.output);
 
 function fail(message) {
-  console.error(`make-portable-zip: ${message}`);
+  console.error(`finish-package: ${message}`);
   process.exit(1);
 }
 
@@ -26,64 +25,14 @@ function run(cmd, args) {
   execFileSync(cmd, args, { cwd: releaseDir, stdio: "inherit" });
 }
 
-// Nén `srcDirName` (thư mục con của release/) thành zip có thư mục mẹ tên productName: tạm đổi tên
-// thư mục nguồn thành productName rồi nén, LUÔN đổi lại tên cũ kể cả khi lỗi (electron-builder cần
-// đúng tên cũ ở lần build sau). `data/` (nếu có) được tạm dời ra ngoài, thay bằng 1 `data/` rỗng
-// trong lúc nén.
-function zipWithRootFolder(srcDirName, zipName, compress) {
-  const srcDir = join(releaseDir, srcDirName);
-  const stagedDir = join(releaseDir, productName);
-  const dataDir = join(srcDir, "data");
-  const dataAside = join(releaseDir, `.data-aside-${process.pid}`);
-  if (existsSync(stagedDir)) fail(`${stagedDir} đang tồn tại — xoá/đổi tên thư mục đó rồi chạy lại`);
-
-  rmSync(join(releaseDir, zipName), { force: true });
-  const hasData = existsSync(dataDir);
-  if (hasData) renameSync(dataDir, dataAside);
-  // Zip luôn có sẵn data/ RỖNG — người nhận thấy ngay chỗ để/copy file session, khỏi chờ app tạo.
-  mkdirSync(dataDir);
-  renameSync(srcDir, stagedDir);
-  try {
-    compress(productName, zipName);
-  } finally {
-    renameSync(stagedDir, srcDir);
-    rmSync(dataDir, { recursive: true, force: true });
-    if (hasData) renameSync(dataAside, dataDir);
-  }
-  console.log(`make-portable-zip: ${join(releaseDir, zipName)}`);
-}
-
 if (process.platform === "win32") {
-  if (!existsSync(join(releaseDir, "win-unpacked"))) fail("không thấy release/win-unpacked — chạy electron-builder trước");
-  // Gọi đích danh System32\tar.exe — "tar" trong PATH của Git Bash là GNU tar, không nén được zip.
-  const tar = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
-  zipWithRootFolder("win-unpacked", `${productName}-${pkg.version}-win.zip`, (dir, zipName) =>
-    run(tar, ["-a", "-c", "-f", zipName, dir])
-  );
-
-  // Giải nén sẵn chính file zip vừa tạo ra release/<productName>-<version>-win/ — để release/ luôn có đủ
-  // 3 lựa chọn: Setup.exe, .zip, hoặc thư mục đã giải nén copy/chạy thẳng. Giải nén TỪ zip (không copy
-  // win-unpacked) để nội dung giống hệt người nhận zip, đồng thời kiểm tra luôn zip không hỏng.
-  const zipName = `${productName}-${pkg.version}-win.zip`;
-  const unzippedDir = join(releaseDir, `${productName}-${pkg.version}-win`);
-  const unzipTmp = join(releaseDir, `.unzip-${process.pid}`);
-  rmSync(unzippedDir, { recursive: true, force: true });
-  rmSync(unzipTmp, { recursive: true, force: true });
-  mkdirSync(unzipTmp);
-  try {
-    run(tar, ["-x", "-f", zipName, "-C", unzipTmp]);
-    renameSync(join(unzipTmp, productName), unzippedDir);
-  } finally {
-    rmSync(unzipTmp, { recursive: true, force: true });
-  }
-  console.log(`make-portable-zip: ${unzippedDir}`);
+  const setup = join(releaseDir, `${productName}-${pkg.version}-Setup.exe`);
+  if (!existsSync(setup)) fail(`không thấy ${setup} — electron-builder chưa tạo được bản cài đặt`);
+  console.log(`finish-package: ${setup}`);
 } else if (process.platform === "darwin") {
   // electron-builder đặt tên thư mục output theo arch: mac-universal / mac-arm64 / mac (x64).
   const srcDirName = ["mac-universal", "mac-arm64", "mac"].find((d) => existsSync(join(releaseDir, d, `${productName}.app`)));
   if (!srcDirName) fail(`không thấy release/mac-*/${productName}.app — chạy electron-builder trước`);
-
-  const extra = readdirSync(join(releaseDir, srcDirName)).filter((f) => f !== `${productName}.app` && f !== "data");
-  if (extra.length) console.warn(`make-portable-zip: ngoài .app còn có ${extra.join(", ")} — vẫn được nén cùng`);
 
   // Ký ad-hoc TOÀN BỘ bundle (không cần Apple Developer ID). Không ký/chữ ký hỏng → máy khác báo
   // "is damaged" không có nút mở; ký ad-hoc → chỉ báo "chưa xác minh" + có "Open Anyway".
@@ -91,11 +40,13 @@ if (process.platform === "win32") {
   run("codesign", ["--force", "--deep", "--sign", "-", appPath]);
   run("codesign", ["--verify", "--deep", "--strict", appPath]);
 
-  zipWithRootFolder(srcDirName, `${productName}-${pkg.version}-mac.zip`, (dir, zipName) =>
-    run("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", dir, zipName])
-  );
+  // Nén ĐÚNG .app (không thư mục mẹ, không data/) — giải nén ra 1 "Lucky Draw Studio.app" để kéo vào Applications.
+  const zipName = `${productName}-${pkg.version}-mac.zip`;
+  rmSync(join(releaseDir, zipName), { force: true });
+  run("ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", join(srcDirName, `${productName}.app`), zipName]);
+  console.log(`finish-package: ${join(releaseDir, zipName)}`);
 } else {
-  console.log("make-portable-zip: bỏ qua (chỉ hỗ trợ Windows/macOS)");
+  console.log("finish-package: bỏ qua (chỉ hỗ trợ Windows/macOS)");
 }
 
 // README.txt hướng dẫn nhanh cho người nhận file — nguồn ở assets/distribution/README.txt (release/ bị xoá
@@ -105,5 +56,5 @@ const readmeSrc = join(root, "assets", "distribution", "README.txt");
 if (existsSync(readmeSrc)) {
   const text = readFileSync(readmeSrc, "utf8").replace(/\{\{version\}\}/g, pkg.version).replace(/\r?\n/g, "\r\n");
   writeFileSync(join(releaseDir, "README.txt"), "﻿" + text, "utf8");
-  console.log(`make-portable-zip: ${join(releaseDir, "README.txt")}`);
+  console.log(`finish-package: ${join(releaseDir, "README.txt")}`);
 }
