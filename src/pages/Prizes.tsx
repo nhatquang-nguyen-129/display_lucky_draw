@@ -136,7 +136,14 @@ export default function Prizes() {
     refresh();
   }
 
-  const totalWeight = items.reduce((s, p) => s + p.weight, 0);
+  // % hiển thị phải khớp ĐÚNG tập giải mà drawEngine.ts's pickWinner() thực sự đưa vào vòng quay
+  // (status === 'active' && remaining > 0, xem electron/drawEngine.ts:56-58) — KHÔNG phải mọi giải
+  // trong session. Tính trên `items` (toàn bộ, kể cả inactive/hết hàng) sẽ ra % quá thấp cho giải còn
+  // active, hoặc tệ hơn — 1 giải DUY NHẤT đã hết hàng vẫn hiện "100%" dù bấm Draw sẽ báo lỗi "No prizes
+  // available" (bug đã gặp thật, xem CLAUDE.md/trao đổi lúc sửa). Giải không đủ điều kiện quay hiện hẳn
+  // "0%" thay vì 1 con số suy ra từ mẫu số sai.
+  const drawablePrizes = items.filter((p) => p.status === "active" && p.remaining > 0);
+  const totalWeight = drawablePrizes.reduce((s, p) => s + p.weight, 0);
 
   const sortedItems = [...items];
   if (sort) {
@@ -218,7 +225,8 @@ export default function Prizes() {
             </thead>
             <tbody className="divide-y divide-base-800 bg-base-950">
               {sortedItems.map((p) => {
-                const chance = totalWeight > 0 ? ((p.weight / totalWeight) * 100).toFixed(1) : "0";
+                const isDrawable = p.status === "active" && p.remaining > 0;
+                const chance = isDrawable && totalWeight > 0 ? ((p.weight / totalWeight) * 100).toFixed(1) : "0";
                 const isInactive = p.status === "inactive";
                 const isSelected = selectedId === p.id;
                 const pill = prizeStatusPill(p);
