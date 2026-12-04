@@ -29,8 +29,13 @@ export interface Prize {
   max_win_count: number;
   display_image: string | null; // base64 data URL (PNG), dùng khi trình chiếu
   image_path: string | null; // trường cũ, không dùng nữa
+  eligibility_column: string | null; // tên cột extra_data dùng để giới hạn đủ điều kiện quay giải này, null = không giới hạn
+  eligibility_operator: EligibilityOperator | null; // rule áp dụng lên cột trên
+  eligibility_value: string | null; // giá trị so sánh của rule trên (không dùng cho empty/not_empty)
   created_at: string;
 }
+
+export type EligibilityOperator = "gt" | "gte" | "lt" | "lte" | "eq" | "neq" | "empty" | "not_empty";
 
 export interface Session {
   id: string;
@@ -253,6 +258,9 @@ declare global {
           allowDuplicateWithSamePrize?: boolean;
           maxWinCount?: number;
           displayImage?: string | null;
+          eligibilityColumn?: string | null;
+          eligibilityOperator?: EligibilityOperator | null;
+          eligibilityValue?: string | null;
         }) => Promise<string>;
         update: (data: {
           id: string;
@@ -267,6 +275,9 @@ declare global {
           allowDuplicateWithSamePrize?: boolean;
           maxWinCount?: number;
           displayImage?: string | null;
+          eligibilityColumn?: string | null;
+          eligibilityOperator?: EligibilityOperator | null;
+          eligibilityValue?: string | null;
         }) => Promise<void>;
         delete: (sessionId: string, id: string) => Promise<void>;
       };

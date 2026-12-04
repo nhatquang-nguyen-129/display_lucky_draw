@@ -1,7 +1,7 @@
-import { ChangeEvent, useEffect, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import Modal from "./Modal";
 import Button from "./Button";
-import { Prize } from "@/types";
+import { EligibilityOperator, Prize } from "@/types";
 
 interface PrizeFormModalProps {
   open: boolean;
@@ -15,6 +15,43 @@ interface PrizeFormModalProps {
 // category nhất quán giữa các giải (tránh gõ lệch chữ ra nhiều "category" khác nhau cho cùng 1 ý).
 const CATEGORY_OPTIONS = ["Grand Prize", "First Prize", "Second Prize", "Third Prize", "Consolation Prize"];
 
+// Bộ operator cơ bản cho Eligibility — KHÔNG có Between/Date như Google Sheets (participant data không
+// có kiểu Date riêng, Between cần thêm 1 ô value, đi ngược nguyên tắc "1 điều kiện, tối giản cho end
+// user"). gt/gte/lt/lte luôn so số; eq/neq so số nếu cả 2 bên parse được, không thì so chuỗi — xem
+// evaluateEligibility ở electron/participantFields.ts (bản sao dùng cho preview tại chỗ bên dưới).
+const OPERATOR_OPTIONS: { value: EligibilityOperator; label: string; needsValue: boolean }[] = [
+  { value: "gte", label: "Greater than or equal to", needsValue: true },
+  { value: "gt", label: "Greater than", needsValue: true },
+  { value: "lte", label: "Less than or equal to", needsValue: true },
+  { value: "lt", label: "Less than", needsValue: true },
+  { value: "eq", label: "Is equal to", needsValue: true },
+  { value: "neq", label: "Is not equal to", needsValue: true },
+  { value: "not_empty", label: "Is not empty", needsValue: false },
+  { value: "empty", label: "Is empty", needsValue: false },
+];
+
+function evaluateEligibilityPreview(raw: string, operator: EligibilityOperator, value: string): boolean {
+  const trimmedRaw = raw.trim();
+  if (operator === "empty") return trimmedRaw === "";
+  if (operator === "not_empty") return trimmedRaw !== "";
+  if (operator === "gt" || operator === "gte" || operator === "lt" || operator === "lte") {
+    const rawNum = Number(trimmedRaw);
+    const valueNum = Number(value);
+    if (trimmedRaw === "" || Number.isNaN(rawNum) || Number.isNaN(valueNum)) return false;
+    if (operator === "gt") return rawNum > valueNum;
+    if (operator === "gte") return rawNum >= valueNum;
+    if (operator === "lt") return rawNum < valueNum;
+    return rawNum <= valueNum;
+  }
+  const rawNum = Number(trimmedRaw);
+  const valueNum = Number(value);
+  const isEqual =
+    trimmedRaw !== "" && !Number.isNaN(rawNum) && !Number.isNaN(valueNum)
+      ? rawNum === valueNum
+      : trimmedRaw.toLowerCase() === value.trim().toLowerCase();
+  return operator === "eq" ? isEqual : !isEqual;
+}
+
 const DEFAULT_FORM = {
   name: "",
   category: "",
@@ -23,6 +60,10 @@ const DEFAULT_FORM = {
   allowDuplicateWithOtherPrizes: false,
   allowDuplicateWithSamePrize: false,
   maxWinCount: 1,
+  eligibilityEnabled: false, // tắt = không giới hạn, mọi participant active đều đủ điều kiện
+  eligibilityColumn: "",
+  eligibilityOperator: "gte" as EligibilityOperator,
+  eligibilityValue: "",
 };
 
 export default function PrizeFormModal({
@@ -37,6 +78,8 @@ export default function PrizeFormModal({
   const [imageError, setImageError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [participants, setParticipants] = useState<{ extra_data: string | null }[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -49,6 +92,10 @@ export default function PrizeFormModal({
         allowDuplicateWithOtherPrizes: !!editing.allow_duplicate_with_other_prizes,
         allowDuplicateWithSamePrize: !!editing.allow_duplicate_with_same_prize,
         maxWinCount: editing.max_win_count,
+        eligibilityEnabled: !!editing.eligibility_column,
+        eligibilityColumn: editing.eligibility_column ?? "",
+        eligibilityOperator: editing.eligibility_operator ?? "gte",
+        eligibilityValue: editing.eligibility_value ?? "",
       });
       setDisplayImage(editing.display_image);
     } else {
@@ -58,6 +105,63 @@ export default function PrizeFormModal({
     setImageError(null);
     setError(null);
   }, [open, editing]);
+
+  // Danh sách cột optional (extra_data) để chọn cho Eligibility — chỉ cần đọc, không cần đồng bộ
+  // real-time như Builder (modal mở lại là load lại).
+  useEffect(() => {
+    if (!open) return;
+    window.api.participants.list(sessionId).then(setParticipants).catch(() => setParticipants([]));
+  }, [open, sessionId]);
+
+  const extraColumns = useMemo(() => {
+    const keys = new Set<string>();
+    participants.forEach((p) => {
+      if (!p.extra_data) return;
+      try {
+        const extra = JSON.parse(p.extra_data) as Record<string, string>;
+        Object.keys(extra).forEach((k) => keys.add(k));
+      } catch {
+        // extra_data hỏng ở dòng này — bỏ qua
+      }
+    });
+    return Array.from(keys).sort();
+  }, [participants]);
+
+  const eligibilityNeedsValue = OPERATOR_OPTIONS.find((o) => o.value === form.eligibilityOperator)?.needsValue ?? true;
+
+  const eligibleCount = useMemo(() => {
+    if (!form.eligibilityEnabled || !form.eligibilityColumn) return null;
+    if (eligibilityNeedsValue && form.eligibilityValue.trim() === "") return null;
+    return participants.filter((p) => {
+      if (!p.extra_data) return false;
+      try {
+        const extra = JSON.parse(p.extra_data) as Record<string, string>;
+        const raw = extra[form.eligibilityColumn] ?? "";
+        return evaluateEligibilityPreview(raw, form.eligibilityOperator, form.eligibilityValue);
+      } catch {
+        return false;
+      }
+    }).length;
+  }, [
+    participants,
+    form.eligibilityEnabled,
+    form.eligibilityColumn,
+    form.eligibilityOperator,
+    form.eligibilityValue,
+    eligibilityNeedsValue,
+  ]);
+
+  // Số lượt còn lại SAU khi lưu — cùng công thức với prizes:update trong main.ts (cộng/trừ đúng phần
+  // chênh lệch quantity vào remaining, không cho âm). Prize mới thì remaining = quantity vừa nhập.
+  const remainingAfterSave = editing
+    ? Math.max(0, editing.remaining + (form.quantity - editing.quantity))
+    : form.quantity;
+
+  // Chỉ chặn khi rule làm 0 participant đủ điều kiện NGAY LÚC LƯU và prize vẫn còn lượt để quay — hết
+  // người đủ điều kiện giữa chừng lúc đang quay ở Present Mode là chuyện khác (drawEngine tự xử lý
+  // riêng, không liên quan validation này).
+  const eligibilityBlocksDraw =
+    form.eligibilityEnabled && eligibleCount === 0 && remainingAfterSave > 0;
 
   function handleImageChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -71,10 +175,6 @@ export default function PrizeFormModal({
     const reader = new FileReader();
     reader.onload = () => setDisplayImage(reader.result as string);
     reader.readAsDataURL(file);
-  }
-
-  function removeImage() {
-    setDisplayImage(null);
   }
 
   async function handleSubmit() {
@@ -101,6 +201,18 @@ export default function PrizeFormModal({
       setError("Max win count must be at least 1.");
       return;
     }
+    if (form.eligibilityEnabled && !form.eligibilityColumn) {
+      setError("Select a participant column for eligibility.");
+      return;
+    }
+    if (form.eligibilityEnabled && eligibilityNeedsValue && form.eligibilityValue.trim() === "") {
+      setError("Enter a value for the eligibility rule.");
+      return;
+    }
+    if (eligibilityBlocksDraw) {
+      setError("No participant currently qualifies for this rule.");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -120,6 +232,9 @@ export default function PrizeFormModal({
         allowDuplicateWithSamePrize: form.allowDuplicateWithSamePrize,
         maxWinCount: form.allowDuplicateWithSamePrize ? form.maxWinCount : 1,
         displayImage,
+        eligibilityColumn: form.eligibilityEnabled ? form.eligibilityColumn : null,
+        eligibilityOperator: form.eligibilityEnabled ? form.eligibilityOperator : null,
+        eligibilityValue: form.eligibilityEnabled && eligibilityNeedsValue ? form.eligibilityValue : null,
       };
       if (editing) {
         await window.api.prizes.update({ ...payload, id: editing.id });
@@ -149,27 +264,26 @@ export default function PrizeFormModal({
           </div>
         )}
 
-        {/* Ảnh trình chiếu */}
         <div>
-          <label className={labelClass}>Presentation image (PNG) *</label>
-          <div className="flex items-center gap-3">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-base-700 bg-base-800">
-              {displayImage ? (
-                <img src={displayImage} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-[10px] text-base-500">None</span>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <input type="file" accept="image/png" onChange={handleImageChange} className="text-xs text-base-300" />
-              {displayImage && (
-                <button onClick={removeImage} className="text-left text-xs text-danger-500 hover:underline">
-                  Remove image
-                </button>
-              )}
-              {imageError && <p className="text-xs text-danger-500">{imageError}</p>}
-            </div>
-          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png"
+            className="hidden"
+            onChange={handleImageChange}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="flex h-28 w-28 items-center justify-center overflow-hidden rounded-lg border border-base-700 bg-base-800 hover:border-gold-500"
+          >
+            {displayImage ? (
+              <img src={displayImage} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="text-xs text-base-500">Choose image</span>
+            )}
+          </button>
+          {imageError && <p className="mt-1 text-xs text-danger-500">{imageError}</p>}
         </div>
 
         <div>
@@ -197,52 +311,54 @@ export default function PrizeFormModal({
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={labelClass}>Quantity</label>
-            <input
-              type="number"
-              min={0}
-              className={inputClass}
-              value={form.quantity}
-              onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
-            />
-          </div>
-          <div>
-            <label className={labelClass}>Weight (odds)</label>
-            <input
-              type="number"
-              min={0.01}
-              step={0.1}
-              className={inputClass}
-              value={form.weight}
-              onChange={(e) => setForm({ ...form, weight: Number(e.target.value) })}
-            />
+        <div className="space-y-3 rounded-lg border border-base-800 bg-base-900 p-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelClass}>Quantity</label>
+              <input
+                type="number"
+                min={0}
+                className={inputClass}
+                value={form.quantity}
+                onChange={(e) => setForm({ ...form, quantity: Number(e.target.value) })}
+              />
+            </div>
+            <div>
+              <label className={labelClass}>Weight (odds)</label>
+              <input
+                type="number"
+                min={0.01}
+                step={0.1}
+                className={inputClass}
+                value={form.weight}
+                onChange={(e) => setForm({ ...form, weight: Number(e.target.value) })}
+              />
+            </div>
           </div>
         </div>
 
-        <div className="space-y-2 rounded-lg border border-base-800 bg-base-900 p-3">
-          <label className="flex items-center justify-between text-sm">
-            <span className="text-base-200">Allow duplicate with other prizes</span>
+        <div className="space-y-3 rounded-lg border border-base-800 bg-base-900 p-3">
+          <label className={labelClass}>Eligibility</label>
+
+          <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={form.allowDuplicateWithOtherPrizes}
               onChange={(e) => setForm({ ...form, allowDuplicateWithOtherPrizes: e.target.checked })}
               className="accent-gold-500"
             />
+            <span className="text-base-200">Still eligible after winning another prize</span>
           </label>
-          <p className="text-xs text-base-500">People who already won another prize can still win this one.</p>
 
-          <label className="flex items-center justify-between text-sm">
-            <span className="text-base-200">Allow duplicate with itself</span>
+          <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={form.allowDuplicateWithSamePrize}
               onChange={(e) => setForm({ ...form, allowDuplicateWithSamePrize: e.target.checked })}
               className="accent-gold-500"
             />
+            <span className="text-base-200">Still eligible after winning once</span>
           </label>
-          <p className="text-xs text-base-500">The same person can win this prize again, up to the max below. Off = once.</p>
 
           {form.allowDuplicateWithSamePrize && (
             <div>
@@ -256,9 +372,62 @@ export default function PrizeFormModal({
               />
             </div>
           )}
+
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.eligibilityEnabled}
+              onChange={(e) => setForm({ ...form, eligibilityEnabled: e.target.checked })}
+              className="accent-gold-500"
+            />
+            <span className="text-base-200">Restrict by a participant column</span>
+          </label>
+
+          {form.eligibilityEnabled && (
+            <>
+              <select
+                className={inputClass}
+                value={form.eligibilityColumn}
+                onChange={(e) => setForm({ ...form, eligibilityColumn: e.target.value })}
+              >
+                <option value="" disabled>
+                  Select a column…
+                </option>
+                {extraColumns.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={inputClass}
+                value={form.eligibilityOperator}
+                onChange={(e) => setForm({ ...form, eligibilityOperator: e.target.value as EligibilityOperator })}
+              >
+                {OPERATOR_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              {eligibilityNeedsValue && (
+                <input
+                  className={inputClass}
+                  placeholder="Value"
+                  value={form.eligibilityValue}
+                  onChange={(e) => setForm({ ...form, eligibilityValue: e.target.value })}
+                />
+              )}
+              {eligibleCount !== null && (
+                <p className={`text-xs ${eligibilityBlocksDraw ? "text-danger-500" : "text-base-500"}`}>
+                  {eligibleCount} of {participants.length} participants currently qualify.
+                </p>
+              )}
+            </>
+          )}
         </div>
 
-        <Button className="w-full" onClick={handleSubmit} disabled={saving}>
+        <Button className="w-full" onClick={handleSubmit} disabled={saving || eligibilityBlocksDraw}>
           {saving ? "Saving..." : editing ? "Update prize" : "Add prize"}
         </Button>
       </div>

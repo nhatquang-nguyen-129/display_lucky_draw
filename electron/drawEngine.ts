@@ -1,6 +1,11 @@
 import { randomUUID, randomInt } from "crypto";
 import { getDb } from "./db";
-import { computeActiveCoreFields, resolveParticipantField } from "./participantFields";
+import {
+  computeActiveCoreFields,
+  evaluateEligibility,
+  getParticipantExtraValue,
+  resolveParticipantField,
+} from "./participantFields";
 
 export interface DrawOptions {
   sessionId: string;
@@ -110,13 +115,18 @@ export function pickWinner({ sessionId, excludeParticipantIds = [], lockedPrizeI
     prizesWonBy.get(w.participant_id)!.add(w.prize_id);
   });
 
-  // 2 luật độc lập của từng giải:
+  // 3 luật độc lập của từng giải:
   //   - "Allow duplicate with itself" + max_win_count: số lần tối đa 1 người trúng CHÍNH giải này
   //     (tắt = 1 lần).
   //   - "Allow duplicate with other prizes": người đã trúng 1 giải KHÁC giải này có được trúng giải này
   //     không (tắt = không). Chỉ xét giải KHÁC — trước đây xét "đã trúng bất kỳ giải nào", tính cả chính
   //     giải này, nên "with itself, max 3" + "with other" tắt thực tế chỉ cho trúng 1 lần (bug).
-  // Cả 2 tắt = mỗi người trúng tối đa 1 giải, 1 lần.
+  //   - Eligibility (eligibility_column/eligibility_operator/eligibility_value): giới hạn giải này cho
+  //     participant có giá trị 1 cột optional (extra_data) khớp 1 rule đơn — vd cột "Hoá đơn" >= 5000000,
+  //     hoặc cột "Tier" = "VIP". eligibility_column NULL (mặc định, mọi giải cũ) = không giới hạn gì,
+  //     giữ nguyên hành vi trước khi có tính năng này — xem evaluateEligibility (participantFields.ts)
+  //     + PrizeFormModal.tsx's "Eligibility".
+  // Cả 2 tắt (duplicate) + không set Eligibility = mỗi người trúng tối đa 1 giải, 1 lần, không giới hạn gì thêm.
   function eligibleParticipantsForPrize(prize: any) {
     return baseParticipants.filter((p) => {
       const timesWonThisPrize = winCountMap.get(`${p.id}|${prize.id}`) ?? 0;
@@ -125,6 +135,10 @@ export function pickWinner({ sessionId, excludeParticipantIds = [], lockedPrizeI
       if (!prize.allow_duplicate_with_other_prizes) {
         const won = prizesWonBy.get(p.id);
         if (won && [...won].some((id) => id !== prize.id)) return false;
+      }
+      if (prize.eligibility_column && prize.eligibility_operator) {
+        const raw = getParticipantExtraValue(p, prize.eligibility_column);
+        if (!evaluateEligibility(raw, prize.eligibility_operator, prize.eligibility_value ?? "")) return false;
       }
       return true;
     });

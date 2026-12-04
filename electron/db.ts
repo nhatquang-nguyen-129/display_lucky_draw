@@ -112,6 +112,9 @@ CREATE TABLE IF NOT EXISTS prizes (
   max_win_count INTEGER NOT NULL DEFAULT 1,
   display_image TEXT,
   image_path TEXT,
+  eligibility_column TEXT,
+  eligibility_operator TEXT,
+  eligibility_value TEXT,
   created_at TEXT DEFAULT (datetime('now'))
 );
 
@@ -299,6 +302,12 @@ function migratePrizeFields(db: DB) {
   addColumnIfMissing(db, "prizes", "allow_duplicate_with_same_prize", "allow_duplicate_with_same_prize INTEGER NOT NULL DEFAULT 0");
   addColumnIfMissing(db, "prizes", "max_win_count", "max_win_count INTEGER NOT NULL DEFAULT 1");
   addColumnIfMissing(db, "prizes", "display_image", "display_image TEXT");
+  // Giới hạn đủ điều kiện quay theo 1 cột participant + 1 rule (vd "Hoá đơn" >= 5000000) — tuỳ chọn,
+  // mặc định không giới hạn gì (eligibility_column NULL = mọi participant active đều đủ điều kiện,
+  // giữ nguyên hành vi cũ). Xem eligibleParticipantsForPrize trong drawEngine.ts.
+  addColumnIfMissing(db, "prizes", "eligibility_column", "eligibility_column TEXT");
+  addColumnIfMissing(db, "prizes", "eligibility_operator", "eligibility_operator TEXT");
+  addColumnIfMissing(db, "prizes", "eligibility_value", "eligibility_value TEXT");
 }
 
 /** sort_order cho participants (kéo-thả sắp xếp dòng trong Data Editor), backfill theo created_at DESC. */

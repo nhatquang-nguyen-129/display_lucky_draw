@@ -661,6 +661,9 @@ interface PrizeInput {
   allowDuplicateWithSamePrize?: boolean;
   maxWinCount?: number;
   displayImage?: string | null; // base64 data URL (PNG)
+  eligibilityColumn?: string | null;
+  eligibilityOperator?: string | null;
+  eligibilityValue?: string | null;
 }
 
 ipcMain.handle("prizes:create", (_e, data: PrizeInput) => {
@@ -669,8 +672,9 @@ ipcMain.handle("prizes:create", (_e, data: PrizeInput) => {
   getDb(data.sessionId).prepare(
     `INSERT INTO prizes (
       id, session_id, code, name, category, status, quantity, remaining, weight,
-      allow_duplicate_with_other_prizes, allow_duplicate_with_same_prize, max_win_count, display_image
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      allow_duplicate_with_other_prizes, allow_duplicate_with_same_prize, max_win_count, display_image,
+      eligibility_column, eligibility_operator, eligibility_value
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     data.sessionId,
@@ -684,7 +688,10 @@ ipcMain.handle("prizes:create", (_e, data: PrizeInput) => {
     data.allowDuplicateWithOtherPrizes ? 1 : 0,
     data.allowDuplicateWithSamePrize ? 1 : 0,
     data.maxWinCount ?? 1,
-    data.displayImage ?? null
+    data.displayImage ?? null,
+    data.eligibilityColumn ?? null,
+    data.eligibilityOperator ?? null,
+    data.eligibilityValue ?? null
   );
   touched(_e, data.sessionId);
   return id;
@@ -706,7 +713,8 @@ ipcMain.handle("prizes:update", (_e, data: PrizeInput & { id: string }) => {
   db.prepare(
     `UPDATE prizes SET
       code = ?, name = ?, category = ?, status = ?, quantity = ?, remaining = ?, weight = ?,
-      allow_duplicate_with_other_prizes = ?, allow_duplicate_with_same_prize = ?, max_win_count = ?, display_image = ?
+      allow_duplicate_with_other_prizes = ?, allow_duplicate_with_same_prize = ?, max_win_count = ?, display_image = ?,
+      eligibility_column = ?, eligibility_operator = ?, eligibility_value = ?
     WHERE id = ?`
   ).run(
     data.code ?? null,
@@ -720,6 +728,9 @@ ipcMain.handle("prizes:update", (_e, data: PrizeInput & { id: string }) => {
     data.allowDuplicateWithSamePrize ? 1 : 0,
     data.maxWinCount ?? 1,
     data.displayImage ?? null,
+    data.eligibilityColumn ?? null,
+    data.eligibilityOperator ?? null,
+    data.eligibilityValue ?? null,
     data.id
   );
   touched(_e, data.sessionId);

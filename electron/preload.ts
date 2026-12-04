@@ -43,6 +43,9 @@ const api = {
       allowDuplicateWithSamePrize?: boolean;
       maxWinCount?: number;
       displayImage?: string | null;
+      eligibilityColumn?: string | null;
+      eligibilityOperator?: string | null;
+      eligibilityValue?: string | null;
     }) => ipcRenderer.invoke("prizes:create", data),
     update: (data: {
       id: string;
@@ -57,6 +60,9 @@ const api = {
       allowDuplicateWithSamePrize?: boolean;
       maxWinCount?: number;
       displayImage?: string | null;
+      eligibilityColumn?: string | null;
+      eligibilityOperator?: string | null;
+      eligibilityValue?: string | null;
     }) => ipcRenderer.invoke("prizes:update", data),
     delete: (sessionId: string, id: string) => ipcRenderer.invoke("prizes:delete", sessionId, id),
   },
